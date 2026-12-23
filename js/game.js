@@ -46,7 +46,8 @@ let state = STATES.MENU;
 let settingsOpen = false;
 let sceneTime = 0;
 let lastFrame = 0;
-let frameRequest = 0;
+let rafId = 0;
+let pixelRatio = 1, viewScale = 1, viewOffsetX = 0, viewOffsetY = 0;
 
 const audio = new AudioEngine(settings);
 const player = new Player();
@@ -63,21 +64,15 @@ const clouds = [
 ];
 
 function resizeCanvas() {
-  if (!ctx) return;
-  const rect = canvas.getBoundingClientRect();
-  const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
-  const pixelWidth = Math.max(1, Math.round(rect.width * dpr));
-  const pixelHeight = Math.max(1, Math.round(rect.height * dpr));
-  if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
-    canvas.width = pixelWidth;
-    canvas.height = pixelHeight;
-  }
-  const scale = Math.min(rect.width / WORLD.width, rect.height / WORLD.height);
-  const offsetX = (rect.width - WORLD.width * scale) / 2;
-  const offsetY = (rect.height - WORLD.height * scale) / 2;
-  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * offsetX, dpr * offsetY);
+ if (!ctx) return;
+ const rect=canvas.getBoundingClientRect();
+ pixelRatio=Math.min(window.devicePixelRatio||1,2);
+ canvas.width=Math.max(1,Math.round(rect.width*pixelRatio));
+ canvas.height=Math.max(1,Math.round(rect.height*pixelRatio));
+ viewScale=Math.min(rect.width/WORLD.width,rect.height/WORLD.height);
+ viewOffsetX=(rect.width-WORLD.width*viewScale)/2;
+ viewOffsetY=(rect.height-WORLD.height*viewScale)/2;
 }
-
 function setState(next) {
   state = next;
   ui.menu.hidden = state !== STATES.MENU;
@@ -163,6 +158,7 @@ function pauseGame(fromVisibility = false) {
 
 function resumeGame() {
   if (state !== STATES.PAUSED) return;
+  lastFrame = 0;
   setState(STATES.PLAYING);
   audio.resume();
 }
@@ -191,7 +187,7 @@ function finishGame() {
 }
 
 function update(dt) {
-  sceneTime += dt;
+  if (state === STATES.MENU || state === STATES.READY || state === STATES.PLAYING) sceneTime += dt;
   particles.update(dt);
 
   if (state === STATES.MENU) {
@@ -314,29 +310,22 @@ function drawGround() {
 }
 
 function drawScene() {
-  if (!ctx) return;
-  resizeCanvas();
-  ctx.save();
-  const shake = particles.getShakeOffset();
-  ctx.translate(shake.x, shake.y);
-  drawBackground();
-  if (state !== STATES.MENU && state !== STATES.READY) obstacles.draw(ctx);
-  drawGround();
-  player.draw(ctx, sceneTime, state === STATES.MENU || state === STATES.READY);
-  particles.draw(ctx);
-  if (particles.flash > 0) {
-    ctx.fillStyle = "rgba(255,255,255," + Math.min(0.62, particles.flash * 1.8) + ")";
-    ctx.fillRect(0, 0, WORLD.width, WORLD.height);
-  }
-  ctx.restore();
+ if(!ctx)return;
+ ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);
+ ctx.fillStyle="#b9e7e8";ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.save();ctx.setTransform(pixelRatio*viewScale,0,0,pixelRatio*viewScale,pixelRatio*viewOffsetX,pixelRatio*viewOffsetY);
+ ctx.beginPath();ctx.rect(0,0,360,640);ctx.clip();
+ const shake=particles.getShakeOffset();ctx.translate(shake.x,shake.y);
+ drawBackground();if(state!==STATES.MENU&&state!==STATES.READY)obstacles.draw(ctx);
+ drawGround();player.draw(ctx,sceneTime,state===STATES.MENU||state===STATES.READY);particles.draw(ctx);
+ if(particles.flash>0){ctx.fillStyle="rgba(255,255,255,"+Math.min(.62,particles.flash*1.8)+")";ctx.fillRect(0,0,360,640);}ctx.restore();
 }
-
 function frame(now) {
   const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.05) : 0;
   lastFrame = now;
   update(dt);
   drawScene();
-  frameRequest = window.requestAnimationFrame(frame);
+  rafId = window.requestAnimationFrame(frame);
 }
 
 function onKeyDown(event) {
@@ -419,6 +408,7 @@ canvas.addEventListener("contextmenu", event => event.preventDefault());
 window.addEventListener("keydown", onKeyDown);
 window.addEventListener("resize", resizeCanvas, { passive: true });
 document.addEventListener("visibilitychange", () => {
+  lastFrame = 0;
   if (document.hidden) {
     if (state === STATES.PLAYING) pauseGame(true);
     audio.suspend();
@@ -429,4 +419,4 @@ updateSettingsControls();
 obstacles.reset(settings.difficulty);
 setState(STATES.MENU);
 resizeCanvas();
-frameRequest = window.requestAnimationFrame(frame);
+if (!rafId) rafId = window.requestAnimationFrame(frame);
