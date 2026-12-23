@@ -1,6 +1,6 @@
 import { WORLD, COLORS, DIFFICULTIES } from "./config.js";
 import { loadSettings, saveSettings, loadBestScore, saveBestScore } from "./storage.js";
-import { AudioEngine } from "./audio.js";
+import { AudioEngine } from "./audio.js?v=meme-aabadd2";
 import { Player } from "./player.js";
 import { ObstacleField } from "./obstacle.js";
 import { ParticleSystem } from "./particles.js";
