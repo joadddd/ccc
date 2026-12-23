@@ -63,6 +63,7 @@ const clouds = [
 ];
 
 function resizeCanvas() {
+  if (!ctx) return;
   const rect = canvas.getBoundingClientRect();
   const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
   const pixelWidth = Math.max(1, Math.round(rect.width * dpr));
