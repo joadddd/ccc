@@ -119,7 +119,7 @@ function beginReady() {
   particles.clear();
   settingsOpen = false;
   setState(STATES.READY);
-  audio.resume();
+  audio.playMenu();
 }
 
 function beginPlaying() {
@@ -127,7 +127,7 @@ function beginPlaying() {
   state = STATES.PLAYING;
   player.flap(DIFFICULTIES[settings.difficulty].flapVelocity);
   particles.emit(player.x - 10, player.y + 8, 5);
-  audio.resume();
+  audio.playGame();
   audio.playFlap();
   setState(state);
 }
@@ -153,7 +153,7 @@ function pauseGame(fromVisibility = false) {
     ? "Trò chơi đã tạm dừng khi bạn rời tab. Chạm Bay tiếp khi sẵn sàng."
     : "Sẵn sàng bay tiếp chưa?";
   setState(STATES.PAUSED);
-  audio.suspend();
+  audio.pauseMusic();
 }
 
 function resumeGame() {
@@ -169,7 +169,7 @@ function goHome() {
   player.reset();
   obstacles.reset(settings.difficulty);
   score = 0;
-  audio.suspend();
+  audio.playMenu();
   setState(STATES.MENU);
 }
 
@@ -182,7 +182,8 @@ function finishGame() {
   }
   ui.recordBadge.hidden = score <= previousBest;
   setState(STATES.GAME_OVER);
-  audio.stopBgm();
+  audio.stopMusic();
+  audio.playGameOver();
   audio.playCrash();
 }
 
@@ -411,7 +412,7 @@ document.addEventListener("visibilitychange", () => {
   lastFrame = 0;
   if (document.hidden) {
     if (state === STATES.PLAYING) pauseGame(true);
-    audio.suspend();
+    audio.pauseMusic();
   }
 });
 
