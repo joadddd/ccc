@@ -1,0 +1,431 @@
+import { WORLD, COLORS, DIFFICULTIES } from "./config.js";
+import { loadSettings, saveSettings, loadBestScore, saveBestScore } from "./storage.js";
+import { AudioEngine } from "./audio.js";
+import { Player } from "./player.js";
+import { ObstacleField } from "./obstacle.js";
+import { ParticleSystem } from "./particles.js";
+import { hitsGround, collidesWithPipes } from "./collision.js";
+
+const STATES = Object.freeze({
+  MENU: "MENU",
+  READY: "READY",
+  PLAYING: "PLAYING",
+  PAUSED: "PAUSED",
+  GAME_OVER: "GAME_OVER"
+});
+
+const canvas = document.getElementById("game-canvas");
+const ctx = canvas.getContext("2d", { alpha: false });
+const $ = id => document.getElementById(id);
+const ui = {
+  menu: $("menu-screen"),
+  ready: $("ready-screen"),
+  hud: $("hud"),
+  pause: $("pause-screen"),
+  gameover: $("gameover-screen"),
+  settings: $("settings-layer"),
+  menuBest: $("menu-best"),
+  score: $("score-value"),
+  finalScore: $("final-score"),
+  finalBest: $("final-best"),
+  recordBadge: $("record-badge"),
+  pauseMessage: $("pause-message"),
+  sfxToggle: $("sfx-toggle"),
+  bgmToggle: $("bgm-toggle"),
+  volume: $("volume-range"),
+  volumeLabel: $("volume-label"),
+  difficulty: $("difficulty-select"),
+  soundIcon: $("sound-icon")
+};
+
+let settings = loadSettings();
+let bestScore = loadBestScore();
+let score = 0;
+let previousBest = bestScore;
+let state = STATES.MENU;
+let settingsOpen = false;
+let sceneTime = 0;
+let lastFrame = 0;
+let frameRequest = 0;
+
+const audio = new AudioEngine(settings);
+const player = new Player();
+const obstacles = new ObstacleField();
+const particles = new ParticleSystem();
+
+const clouds = [
+  { x: 34, y: 104, scale: 0.72, speed: 8 },
+  { x: 154, y: 175, scale: 0.52, speed: 12 },
+  { x: 286, y: 92, scale: 0.82, speed: 7 },
+  { x: 405, y: 208, scale: 0.62, speed: 10 },
+  { x: 505, y: 133, scale: 0.45, speed: 15 },
+  { x: 615, y: 252, scale: 0.74, speed: 9 }
+];
+
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+  const pixelWidth = Math.max(1, Math.round(rect.width * dpr));
+  const pixelHeight = Math.max(1, Math.round(rect.height * dpr));
+  if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+  }
+  const scale = Math.min(rect.width / WORLD.width, rect.height / WORLD.height);
+  const offsetX = (rect.width - WORLD.width * scale) / 2;
+  const offsetY = (rect.height - WORLD.height * scale) / 2;
+  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * offsetX, dpr * offsetY);
+}
+
+function setState(next) {
+  state = next;
+  ui.menu.hidden = state !== STATES.MENU;
+  ui.ready.hidden = state !== STATES.READY;
+  ui.hud.hidden = state !== STATES.PLAYING;
+  ui.pause.hidden = state !== STATES.PAUSED;
+  ui.gameover.hidden = state !== STATES.GAME_OVER;
+  ui.settings.hidden = !settingsOpen;
+  refreshHud();
+}
+
+function refreshHud() {
+  ui.menuBest.textContent = String(bestScore);
+  ui.score.textContent = String(score);
+  ui.finalScore.textContent = String(score);
+  ui.finalBest.textContent = String(bestScore);
+}
+
+function updateSettingsControls() {
+  ui.sfxToggle.textContent = settings.sfx ? "Bật" : "Tắt";
+  ui.sfxToggle.setAttribute("aria-pressed", String(settings.sfx));
+  ui.bgmToggle.textContent = settings.bgm ? "Bật" : "Tắt";
+  ui.bgmToggle.setAttribute("aria-pressed", String(settings.bgm));
+  ui.volume.value = String(Math.round(settings.volume * 100));
+  ui.volumeLabel.textContent = Math.round(settings.volume * 100) + "%";
+  ui.difficulty.value = settings.difficulty;
+  const soundOn = settings.sfx || settings.bgm;
+  ui.soundIcon.textContent = soundOn ? "♫" : "♪";
+  document.querySelector('[data-action="quick-sound"]').setAttribute("aria-pressed", String(soundOn));
+}
+
+function applySettings(next) {
+  settings = { ...settings, ...next };
+  saveSettings(settings);
+  audio.setSettings(settings);
+  updateSettingsControls();
+}
+
+function beginReady() {
+  score = 0;
+  previousBest = bestScore;
+  player.reset();
+  obstacles.reset(settings.difficulty);
+  particles.clear();
+  settingsOpen = false;
+  setState(STATES.READY);
+  audio.resume();
+}
+
+function beginPlaying() {
+  if (state !== STATES.READY) return;
+  state = STATES.PLAYING;
+  player.flap(DIFFICULTIES[settings.difficulty].flapVelocity);
+  particles.emit(player.x - 10, player.y + 8, 5);
+  audio.resume();
+  audio.playFlap();
+  setState(state);
+}
+
+function flap() {
+  if (state !== STATES.PLAYING) return;
+  player.flap(DIFFICULTIES[settings.difficulty].flapVelocity);
+  particles.emit(player.x - 12, player.y + 7, 4);
+  audio.playFlap();
+}
+
+function handleCanvasInput(event) {
+  event.preventDefault();
+  if (event.button !== undefined && event.button !== 0 && event.pointerType === "mouse") return;
+  if (state === STATES.MENU) beginReady();
+  else if (state === STATES.READY) beginPlaying();
+  else if (state === STATES.PLAYING) flap();
+}
+
+function pauseGame(fromVisibility = false) {
+  if (state !== STATES.PLAYING) return;
+  ui.pauseMessage.textContent = fromVisibility
+    ? "Trò chơi đã tạm dừng khi bạn rời tab. Chạm Bay tiếp khi sẵn sàng."
+    : "Sẵn sàng bay tiếp chưa?";
+  setState(STATES.PAUSED);
+  audio.suspend();
+}
+
+function resumeGame() {
+  if (state !== STATES.PAUSED) return;
+  setState(STATES.PLAYING);
+  audio.resume();
+}
+
+function goHome() {
+  settingsOpen = false;
+  particles.clear();
+  player.reset();
+  obstacles.reset(settings.difficulty);
+  score = 0;
+  audio.suspend();
+  setState(STATES.MENU);
+}
+
+function finishGame() {
+  if (state !== STATES.PLAYING) return;
+  particles.crash(player.x, player.y);
+  if (score > bestScore) {
+    bestScore = score;
+    saveBestScore(bestScore);
+  }
+  ui.recordBadge.hidden = score <= previousBest;
+  setState(STATES.GAME_OVER);
+  audio.stopBgm();
+  audio.playCrash();
+}
+
+function update(dt) {
+  sceneTime += dt;
+  particles.update(dt);
+
+  if (state === STATES.MENU) {
+    player.y = WORLD.playerStartY + Math.sin(sceneTime * 2.6) * 8;
+    player.angle = Math.sin(sceneTime * 1.4) * 0.05;
+    player.wingTime += dt;
+    return;
+  }
+
+  if (state === STATES.READY) {
+    player.y = WORLD.playerStartY + Math.sin(sceneTime * 2.8) * 8;
+    player.angle = Math.sin(sceneTime * 1.5) * 0.04;
+    player.wingTime += dt;
+    return;
+  }
+
+  if (state !== STATES.PLAYING) return;
+
+  player.update(dt, DIFFICULTIES[settings.difficulty].gravity);
+  const passed = obstacles.update(dt, score, settings.difficulty);
+  if (passed > 0) {
+    score += passed;
+    for (let i = 0; i < passed; i += 1) {
+      audio.playScore();
+      particles.emit(player.x + 8, player.y, 8);
+    }
+    refreshHud();
+  }
+
+  if (hitsGround(player.getCircle(), WORLD.groundY) ||
+      collidesWithPipes(player.getCircle(), obstacles.getColliders())) {
+    finishGame();
+  }
+}
+
+function drawCloud(x, y, scale, alpha) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = "#fffdf3";
+  ctx.beginPath();
+  ctx.ellipse(0, 4, 29, 10, 0, 0, Math.PI * 2);
+  ctx.arc(-15, 1, 10, 0, Math.PI * 2);
+  ctx.arc(-2, -5, 15, 0, Math.PI * 2);
+  ctx.arc(14, 0, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawHills(baseY, amplitude, color, phase, step) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, WORLD.groundY);
+  for (let x = 0; x <= WORLD.width; x += step) {
+    const y = baseY + Math.sin((x + phase) / 58) * amplitude + Math.sin((x + phase) / 113) * amplitude * 0.42;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(WORLD.width, WORLD.groundY);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawBackground() {
+  const sky = ctx.createLinearGradient(0, 0, 0, WORLD.groundY);
+  sky.addColorStop(0, COLORS.skyTop);
+  sky.addColorStop(0.64, "#ccebdc");
+  sky.addColorStop(1, COLORS.skyBottom);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+
+  const glow = ctx.createRadialGradient(286, 142, 8, 286, 142, 95);
+  glow.addColorStop(0, "rgba(255, 242, 187, .64)");
+  glow.addColorStop(1, "rgba(255, 242, 187, 0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(180, 35, 180, 220);
+
+  for (const cloud of clouds) {
+    const wrapWidth = 480;
+    const x = ((cloud.x - sceneTime * cloud.speed + 620) % wrapWidth) - 90;
+    drawCloud(x, cloud.y, cloud.scale, 0.57);
+  }
+
+  const cityShift = (sceneTime * 12) % 390;
+  for (let i = 0; i < 15; i += 1) {
+    const x = ((i * 31 - cityShift + 390) % 390) - 20;
+    const height = 17 + ((i * 19) % 29);
+    const y = 466 - height;
+    ctx.fillStyle = "rgba(124, 181, 166, .23)";
+    ctx.fillRect(x, y, 18, height);
+    ctx.fillStyle = "rgba(255, 249, 219, .42)";
+    ctx.fillRect(x + 5, y + 7, 3, 4);
+    ctx.fillRect(x + 11, y + 15, 3, 4);
+  }
+
+  drawHills(484, 16, COLORS.hillFar, sceneTime * 5, 12);
+  drawHills(514, 20, COLORS.hillNear, -sceneTime * 9, 10);
+}
+
+function drawGround() {
+  const y = WORLD.groundY;
+  ctx.fillStyle = "#b8df8c";
+  ctx.fillRect(0, y, WORLD.width, WORLD.height - y);
+  ctx.fillStyle = COLORS.ground;
+  ctx.fillRect(0, y + 6, WORLD.width, WORLD.height - y - 6);
+  ctx.fillStyle = COLORS.groundDark;
+  ctx.fillRect(0, y, WORLD.width, 5);
+
+  const shift = (sceneTime * 46) % 28;
+  for (let x = -28 + shift; x < WORLD.width + 28; x += 28) {
+    ctx.fillStyle = "rgba(255,255,255,.35)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + 18 + ((x / 28) % 2) * 8, 7, 2, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#7cbd76";
+  ctx.fillRect(0, y + 34, WORLD.width, 3);
+  ctx.fillStyle = "rgba(71, 139, 93, .28)";
+  ctx.fillRect(0, y + 37, WORLD.width, 2);
+}
+
+function drawScene() {
+  if (!ctx) return;
+  resizeCanvas();
+  ctx.save();
+  const shake = particles.getShakeOffset();
+  ctx.translate(shake.x, shake.y);
+  drawBackground();
+  if (state !== STATES.MENU && state !== STATES.READY) obstacles.draw(ctx);
+  drawGround();
+  player.draw(ctx, sceneTime, state === STATES.MENU || state === STATES.READY);
+  particles.draw(ctx);
+  if (particles.flash > 0) {
+    ctx.fillStyle = "rgba(255,255,255," + Math.min(0.62, particles.flash * 1.8) + ")";
+    ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+  }
+  ctx.restore();
+}
+
+function frame(now) {
+  const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.05) : 0;
+  lastFrame = now;
+  update(dt);
+  drawScene();
+  frameRequest = window.requestAnimationFrame(frame);
+}
+
+function onKeyDown(event) {
+  if ((event.code === "Space" || event.key === "ArrowUp") && event.repeat) return;
+  if (settingsOpen) {
+    if (event.key === "Escape") closeSettings();
+    return;
+  }
+  if (event.key === "Escape" || event.key.toLowerCase() === "p") {
+    if (state === STATES.PLAYING) pauseGame();
+    else if (state === STATES.PAUSED) resumeGame();
+    return;
+  }
+  if (event.code !== "Space" && event.key !== "ArrowUp") return;
+  if (event.target instanceof HTMLElement && event.target.closest("button, input, select")) return;
+  event.preventDefault();
+  if (state === STATES.MENU) beginReady();
+  else if (state === STATES.READY) beginPlaying();
+  else if (state === STATES.PLAYING) flap();
+}
+
+function openSettings() {
+  if (state !== STATES.MENU) return;
+  settingsOpen = true;
+  ui.settings.hidden = false;
+  updateSettingsControls();
+  $("sfx-toggle").focus();
+}
+
+function closeSettings() {
+  settingsOpen = false;
+  ui.settings.hidden = true;
+  $("settings-button")?.focus();
+}
+
+function toggleQuickSound() {
+  const next = !(settings.sfx || settings.bgm);
+  applySettings({ sfx: next, bgm: next });
+}
+
+document.querySelectorAll("[data-action]").forEach(button => {
+  button.addEventListener("pointerdown", event => event.stopPropagation());
+  button.addEventListener("click", event => {
+    event.stopPropagation();
+    const action = button.dataset.action;
+    if (action === "play") beginReady();
+    else if (action === "settings") openSettings();
+    else if (action === "quick-sound") toggleQuickSound();
+    else if (action === "pause") pauseGame();
+    else if (action === "resume") resumeGame();
+    else if (action === "home") goHome();
+    else if (action === "again") beginReady();
+    else if (action === "close-settings") closeSettings();
+  });
+});
+
+document.querySelectorAll("[data-setting]").forEach(button => {
+  button.addEventListener("click", event => {
+    event.stopPropagation();
+    const key = button.dataset.setting;
+    applySettings({ [key]: !settings[key] });
+  });
+});
+
+ui.volume.addEventListener("input", event => {
+  event.stopPropagation();
+  applySettings({ volume: Number(ui.volume.value) / 100 });
+});
+ui.difficulty.addEventListener("change", event => {
+  event.stopPropagation();
+  applySettings({ difficulty: ui.difficulty.value });
+});
+ui.settings.addEventListener("pointerdown", event => {
+  if (event.target === ui.settings) closeSettings();
+  else event.stopPropagation();
+});
+
+canvas.addEventListener("pointerdown", handleCanvasInput);
+canvas.addEventListener("contextmenu", event => event.preventDefault());
+window.addEventListener("keydown", onKeyDown);
+window.addEventListener("resize", resizeCanvas, { passive: true });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    if (state === STATES.PLAYING) pauseGame(true);
+    audio.suspend();
+  }
+});
+
+updateSettingsControls();
+obstacles.reset(settings.difficulty);
+setState(STATES.MENU);
+resizeCanvas();
+frameRequest = window.requestAnimationFrame(frame);

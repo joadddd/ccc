@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#b9e7e8">
+  <meta name="description" content="Mây Nhỏ là trò chơi bay vượt cổng vui nhộn, chạy hoàn toàn offline trên trình duyệt.">
+  <title>Mây Nhỏ — Chuyến bay tí hon</title>
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <main class="game-shell">
+    <canvas id="game-canvas" aria-label="Khu vực chơi Mây Nhỏ">Trình duyệt của bạn chưa hỗ trợ Canvas 2D.</canvas>
+    <div class="ui-layer">
+      <section id="menu-screen" class="screen-card menu-screen" aria-labelledby="game-title">
+        <div class="brand-spark" aria-hidden="true">✦</div>
+        <p class="eyebrow">MỘT CHUYẾN BAY THẬT NHẸ</p>
+        <h1 id="game-title"><span>MÂY</span><span>NHỎ</span></h1>
+        <p class="intro-copy">Vỗ cánh qua những cánh cổng xanh<br>và xem mây nhỏ bay được bao xa.</p>
+        <div class="best-pill"><span class="pill-icon" aria-hidden="true">✧</span><span>KỶ LỤC</span><strong id="menu-best">0</strong></div>
+        <div class="menu-actions">
+          <button class="button button-primary" data-action="play"><span class="button-icon" aria-hidden="true">▶</span> Bắt đầu</button>
+          <div class="secondary-actions">
+            <button class="button button-soft" data-action="settings"><span aria-hidden="true">⚙</span> Cài đặt</button>
+            <button class="button button-icon-only" data-action="quick-sound" aria-label="Bật hoặc tắt âm thanh" aria-pressed="true"><span id="sound-icon" aria-hidden="true">♫</span></button>
+          </div>
+        </div>
+        <p class="tiny-note">Chạm hoặc nhấn Space để vỗ cánh</p>
+      </section>
+
+      <section id="ready-screen" class="ready-screen" aria-live="polite" hidden>
+        <div class="ready-bubble">
+          <span class="ready-spark" aria-hidden="true">✦</span>
+          <h2>Sẵn sàng bay?</h2>
+          <p>Nhấn <kbd>Space</kbd> / <kbd>↑</kbd><br>hoặc chạm để vỗ cánh</p>
+        </div>
+      </section>
+
+      <section id="hud" class="hud" aria-live="polite" hidden>
+        <div class="score-panel"><span class="score-label">ĐIỂM</span><strong id="score-value">0</strong></div>
+        <button class="button button-pause" data-action="pause" aria-label="Tạm dừng"><span aria-hidden="true">Ⅱ</span></button>
+      </section>
+
+      <section id="pause-screen" class="screen-card result-card" aria-labelledby="pause-title" hidden>
+        <div class="result-icon pause-icon" aria-hidden="true">Ⅱ</div>
+        <p class="eyebrow">NGHỈ MỘT CHÚT NHA</p>
+        <h2 id="pause-title">Tạm dừng</h2>
+        <p id="pause-message" class="result-copy">Sẵn sàng bay tiếp chưa?</p>
+        <div class="result-actions">
+          <button class="button button-primary" data-action="resume">Bay tiếp</button>
+          <button class="button button-soft" data-action="home">Về trang đầu</button>
+        </div>
+      </section>
+
+      <section id="gameover-screen" class="screen-card result-card" aria-labelledby="gameover-title" hidden>
+        <div class="result-icon" aria-hidden="true">☁</div>
+        <p class="eyebrow">CHUYẾN BAY KẾT THÚC</p>
+        <h2 id="gameover-title">Bay giỏi lắm!</h2>
+        <div id="record-badge" class="record-badge" hidden>✦ KỶ LỤC MỚI ✦</div>
+        <div class="result-scores">
+          <div><span>ĐIỂM CỦA BẠN</span><strong id="final-score">0</strong></div>
+          <div><span>KỶ LỤC</span><strong id="final-best">0</strong></div>
+        </div>
+        <div class="result-actions">
+          <button class="button button-primary" data-action="again">Bay lại</button>
+          <button class="button button-soft" data-action="home">Về trang đầu</button>
+        </div>
+      </section>
+
+      <section id="settings-layer" class="modal-layer" aria-label="Cài đặt trò chơi" hidden>
+        <div class="settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+          <div class="settings-heading">
+            <div>
+              <p class="eyebrow">TÙY CHỈNH CHUYẾN BAY</p>
+              <h2 id="settings-title">Cài đặt</h2>
+            </div>
+            <button class="button button-icon-only close-button" data-action="close-settings" aria-label="Đóng cài đặt">×</button>
+          </div>
+          <div class="setting-row">
+            <div><strong>Hiệu ứng âm thanh</strong><small>Tiếng vỗ cánh, ghi điểm và va chạm</small></div>
+            <button class="toggle-button" id="sfx-toggle" data-setting="sfx" aria-pressed="true">Bật</button>
+          </div>
+          <div class="setting-row">
+            <div><strong>Nhạc nền</strong><small>Giai điệu nhẹ nhàng khi bay</small></div>
+            <button class="toggle-button" id="bgm-toggle" data-setting="bgm" aria-pressed="true">Bật</button>
+          </div>
+          <label class="range-setting" for="volume-range">
+            <span><strong>Âm lượng tổng</strong><strong id="volume-label">65%</strong></span>
+            <input id="volume-range" type="range" min="0" max="100" value="65">
+          </label>
+          <label class="select-setting" for="difficulty-select">
+            <span><strong>Độ khó</strong><small>Ảnh hưởng đến trọng lực, tốc độ và độ rộng khe</small></span>
+            <select id="difficulty-select">
+              <option value="easy">Dễ</option>
+              <option value="normal">Trung bình</option>
+              <option value="hard">Khó</option>
+            </select>
+          </label>
+          <p class="settings-footnote">Cài đặt được lưu trên thiết bị này.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./js/game.js"></script>
+</body>
+</html>
