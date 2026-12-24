@@ -1,7 +1,7 @@
 import { WORLD, COLORS, DIFFICULTIES } from "./config.js";
 import { loadSettings, saveSettings, loadBestScore, saveBestScore } from "./storage.js";
 import { AudioEngine } from "./audio.js?v=fix1";
-import { Leaderboard } from "./leaderboard.js?v=fix1";
+import { Leaderboard, normalizeName } from "./leaderboard.js?v=lb2";
 import { Player } from "./player.js";
 import { ObstacleField } from "./obstacle.js?v=wave1";
 import { ParticleSystem } from "./particles.js";
@@ -36,7 +36,7 @@ const ui = {
   volume: $("volume-range"),
   volumeLabel: $("volume-label"),
   difficulty: $("difficulty-select"),
-  soundIcon: $("sound-icon"), name: $("player-name"), board: $("leaderboard-layer"), boardStatus: $("leaderboard-status"), boardList: $("leaderboard-list"), boardRecord: $("leaderboard-record"), toast: $("milestone-toast"), topRecord: $("top-record")
+  soundIcon: $("sound-icon"), name: $("player-name"), nameHint: $("name-hint"), board: $("leaderboard-layer"), boardStatus: $("leaderboard-status"), boardList: $("leaderboard-list"), boardRecord: $("leaderboard-record"), toast: $("milestone-toast"), topRecord: $("top-record")
 };
 
 let settings = loadSettings();
@@ -50,6 +50,7 @@ let themeValue = 0;
 let toastTimer = 0;
 let playerName = "";
 const leaderboard = new Leaderboard();
+let loadSeq = 0;
 let sceneTime = 0;
 let lastFrame = 0;
 let rafId = 0;
@@ -117,9 +118,24 @@ function applySettings(next) {
   updateSettingsControls();
 }
 
+function readPlayerName() {
+  return normalizeName(ui.name.value);
+}
+
+function showNameHint(message = "") {
+  if (!ui.nameHint) return;
+  ui.nameHint.textContent = message;
+  ui.nameHint.hidden = !message;
+}
+
 function beginReady() {
-  playerName = Array.from(ui.name.value.trim()).slice(0,16).join("");
-  if (!playerName) { ui.name.focus(); return; }
+  playerName = readPlayerName();
+  if (!playerName) {
+    showNameHint("Vui lòng nhập tên trước khi bắt đầu.");
+    ui.name.focus();
+    return;
+  }
+  showNameHint("");
   try { localStorage.setItem("may-nho.name", playerName); } catch {}
   celebrated100 = false;
   score = 0;
@@ -187,23 +203,62 @@ function goHome() {
 
 function showTopRecord() {
   const top = leaderboard.entries[0];
-  ui.topRecord.textContent = top ? "#1 " + top.name + " · " + top.score : "";
+  if (!top) {
+    ui.topRecord.textContent = "";
+    return;
+  }
+  const prefix = leaderboard.online ? "#1 " : "Offline #1 ";
+  ui.topRecord.textContent = prefix + top.name + " · " + String(top.score);
+}
+
+function renderLeaderboard(rows) {
+  if (!leaderboard.online) {
+    ui.boardStatus.textContent = "Chế độ Offline — chỉ hiện điểm lưu trên máy này";
+  } else if (leaderboard.lastSubmitError) {
+    ui.boardStatus.textContent = "Bảng xếp hạng chung (Online) — chưa gửi được điểm vừa chơi lên máy chủ";
+  } else if (!rows.length) {
+    ui.boardStatus.textContent = "Chưa có kỷ lục nào — hãy là người đầu tiên!";
+  } else {
+    ui.boardStatus.textContent = "Bảng xếp hạng chung (Online)";
+  }
+
+  ui.boardRecord.textContent = rows.length
+    ? "#1 Kỷ lục cao nhất: " + rows[0].name + " — " + String(rows[0].score)
+    : "Chưa có kỷ lục nào — hãy là người đầu tiên!";
+
+  ui.boardList.replaceChildren(...rows.map((row, i) => {
+    const el = document.createElement("div");
+    el.className = "leaderboard-row" + (i === 0 ? " leaderboard-top" : "");
+    const name = document.createElement("span");
+    name.textContent = (i + 1) + ". " + row.name;
+    const value = document.createElement("strong");
+    value.textContent = String(row.score);
+    el.append(name, value);
+    return el;
+  }));
 }
 
 function finishGame() {
   if (state !== STATES.PLAYING) return;
+  const finishedScore = score;
+  const finishedName = readPlayerName() || playerName;
   particles.crash(player.x, player.y);
-  if (score > bestScore) {
-    bestScore = score;
+  if (finishedScore > bestScore) {
+    bestScore = finishedScore;
     saveBestScore(bestScore);
   }
-  ui.recordBadge.hidden = score <= previousBest;
-  if(score>0) leaderboard.submitScore(playerName,score);
-  ui.topRecord.textContent=leaderboard.entries[0]?"#1 "+leaderboard.entries[0].name+" · "+leaderboard.entries[0].score:"";
+  ui.recordBadge.hidden = finishedScore <= previousBest;
+  showTopRecord();
   setState(STATES.GAME_OVER);
   audio.stopMusic();
   audio.playGameOver();
   audio.playCrash();
+  if (finishedScore > 0) {
+    leaderboard.submitScore(finishedName, finishedScore).then(() => {
+      showTopRecord();
+      if (!ui.board.hidden) renderLeaderboard(leaderboard.entries);
+    });
+  }
 }
 
 function update(dt) {
@@ -362,7 +417,7 @@ function frame(now) {
 
 function onKeyDown(event) {
   if ((event.code === "Space" || event.key === "ArrowUp") && event.repeat) return;
-  if (ui.board && !ui.board.hidden) { if(event.key==="Escape")ui.board.hidden=true; return; }
+  if (ui.board && !ui.board.hidden) { if (event.key === "Escape") closeLeaderboard(); return; }
   if (settingsOpen) {
     if (event.key === "Escape") closeSettings();
     return;
@@ -380,7 +435,22 @@ function onKeyDown(event) {
   else if (state === STATES.PLAYING) flap();
 }
 
-async function openLeaderboard(){ui.board.hidden=false;ui.boardStatus.textContent="Đang tải…";ui.boardList.textContent="";const rows=await leaderboard.load();ui.boardStatus.textContent=leaderboard.online?"Online - Top 50":"Offline - dữ liệu trên máy";ui.boardRecord.textContent=rows.length?"#1 Kỷ lục cao nhất: "+rows[0].name+" — "+rows[0].score:"Chưa có kỷ lục nào — hãy là người đầu tiên!";ui.boardList.replaceChildren(...rows.map((row,i)=>{const el=document.createElement("div");el.className="leaderboard-row"+(i===0?" leaderboard-top":"");const name=document.createElement("span");name.textContent=(i+1)+". "+row.name;const score=document.createElement("strong");score.textContent=String(row.score);el.append(name,score);return el;}));}
+function closeLeaderboard() {
+  loadSeq += 1;
+  ui.board.hidden = true;
+}
+
+async function openLeaderboard() {
+  const seq = ++loadSeq;
+  ui.board.hidden = false;
+  ui.boardStatus.textContent = "Đang tải bảng xếp hạng...";
+  ui.boardRecord.textContent = "";
+  ui.boardList.replaceChildren();
+  const rows = await leaderboard.load(true);
+  if (seq !== loadSeq || ui.board.hidden) return;
+  renderLeaderboard(rows);
+  showTopRecord();
+}
 function openSettings() {
   if (state !== STATES.MENU) return;
   settingsOpen = true;
@@ -414,7 +484,7 @@ document.querySelectorAll("[data-action]").forEach(button => {
     else if (action === "again") beginReady();
     else if (action === "close-settings") closeSettings();
     else if (action === "leaderboard") openLeaderboard();
-    else if (action === "close-leaderboard") ui.board.hidden = true;
+    else if (action === "close-leaderboard") closeLeaderboard();
   });
 });
 
@@ -443,6 +513,7 @@ canvas.addEventListener("pointerdown", handleCanvasInput);
 canvas.addEventListener("contextmenu", event => event.preventDefault());
 window.addEventListener("keydown", onKeyDown);
 try { ui.name.value = localStorage.getItem("may-nho.name") || ""; } catch {}
+ui.name.addEventListener("input", () => { if (readPlayerName()) showNameHint(""); });
 window.addEventListener("resize", resizeCanvas, { passive: true });
 document.addEventListener("visibilitychange", () => {
   lastFrame = 0;
@@ -457,3 +528,4 @@ obstacles.reset(settings.difficulty);
 setState(STATES.MENU);
 resizeCanvas();
 if (!rafId) rafId = window.requestAnimationFrame(frame);
+leaderboard.load(true).then(() => { showTopRecord(); });
