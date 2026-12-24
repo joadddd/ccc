@@ -1,6 +1,6 @@
 import { WORLD, COLORS, DIFFICULTIES } from "./config.js";
 import { loadSettings, saveSettings, loadBestScore, saveBestScore } from "./storage.js";
-import { AudioEngine } from "./audio.js?v=meme-aabadd2";
+import { AudioEngine } from "./audio.js?v=meme-aabadd2";\nimport { Leaderboard } from "./leaderboard.js";
 import { Player } from "./player.js";
 import { ObstacleField } from "./obstacle.js";
 import { ParticleSystem } from "./particles.js";
@@ -35,7 +35,7 @@ const ui = {
   volume: $("volume-range"),
   volumeLabel: $("volume-label"),
   difficulty: $("difficulty-select"),
-  soundIcon: $("sound-icon")
+  soundIcon: $("sound-icon"), name: $("player-name"), board: $("leaderboard-layer"), boardStatus: $("leaderboard-status"), boardList: $("leaderboard-list")
 };
 
 let settings = loadSettings();
@@ -43,7 +43,7 @@ let bestScore = loadBestScore();
 let score = 0;
 let previousBest = bestScore;
 let state = STATES.MENU;
-let settingsOpen = false;
+let settingsOpen = false;\nlet celebrated100 = false;\nlet playerName = "";\nconst leaderboard = new Leaderboard();
 let sceneTime = 0;
 let lastFrame = 0;
 let rafId = 0;
@@ -111,7 +111,7 @@ function applySettings(next) {
   updateSettingsControls();
 }
 
-function beginReady() {
+function beginReady() {\n  playerName = Array.from(ui.name.value.trim()).slice(0,16).join("");\n  if (!playerName) { ui.name.focus(); return; }\n  try { localStorage.setItem("may-nho.name", playerName); } catch {}\n  celebrated100 = false;
   score = 0;
   previousBest = bestScore;
   player.reset();
@@ -180,7 +180,7 @@ function finishGame() {
     bestScore = score;
     saveBestScore(bestScore);
   }
-  ui.recordBadge.hidden = score <= previousBest;
+  ui.recordBadge.hidden = score <= previousBest;\n  leaderboard.submit(playerName,score);
   setState(STATES.GAME_OVER);
   audio.stopMusic();
   audio.playGameOver();
@@ -331,7 +331,7 @@ function frame(now) {
 
 function onKeyDown(event) {
   if ((event.code === "Space" || event.key === "ArrowUp") && event.repeat) return;
-  if (settingsOpen) {
+  if (ui.board && !ui.board.hidden) { if(event.key==="Escape")ui.board.hidden=true; return; }\n  if (settingsOpen) {
     if (event.key === "Escape") closeSettings();
     return;
   }
@@ -348,6 +348,7 @@ function onKeyDown(event) {
   else if (state === STATES.PLAYING) flap();
 }
 
+async function openLeaderboard(){ui.board.hidden=false;ui.boardStatus.textContent="Đang tải…";ui.boardList.textContent="";const rows=await leaderboard.load();ui.boardStatus.textContent=leaderboard.online?"Bảng xếp hạng chung (Top 50)":"Đang ngoại tuyến — dữ liệu trên máy";ui.boardList.replaceChildren(...rows.map((row,i)=>{const el=document.createElement("div");el.className="leaderboard-row"+(i===0?" leaderboard-top":"");const name=document.createElement("span");name.textContent=(i+1)+". "+row.name;const score=document.createElement("strong");score.textContent=String(row.score);el.append(name,score);return el;}));}
 function openSettings() {
   if (state !== STATES.MENU) return;
   settingsOpen = true;
@@ -379,7 +380,7 @@ document.querySelectorAll("[data-action]").forEach(button => {
     else if (action === "resume") resumeGame();
     else if (action === "home") goHome();
     else if (action === "again") beginReady();
-    else if (action === "close-settings") closeSettings();
+    else if (action === "close-settings") closeSettings();\n    else if (action === "leaderboard") openLeaderboard();\n    else if (action === "close-leaderboard") ui.board.hidden = true;
   });
 });
 
@@ -406,7 +407,7 @@ ui.settings.addEventListener("pointerdown", event => {
 
 canvas.addEventListener("pointerdown", handleCanvasInput);
 canvas.addEventListener("contextmenu", event => event.preventDefault());
-window.addEventListener("keydown", onKeyDown);
+window.addEventListener("keydown", onKeyDown);\ntry { ui.name.value = localStorage.getItem("may-nho.name") || ""; } catch {}
 window.addEventListener("resize", resizeCanvas, { passive: true });
 document.addEventListener("visibilitychange", () => {
   lastFrame = 0;

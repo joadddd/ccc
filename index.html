@@ -18,7 +18,7 @@
         <h1 id="game-title"><span>MÂY</span><span>NHỎ</span></h1>
         <p class="intro-copy">Vỗ cánh qua những cánh cổng xanh<br>và xem mây nhỏ bay được bao xa.</p>
         <div class="best-pill"><span class="pill-icon" aria-hidden="true">✧</span><span>KỶ LỤC</span><strong id="menu-best">0</strong></div>
-        <div class="menu-actions">
+        <label class="name-entry">Tên hiển thị<input id="player-name" maxlength="16" autocomplete="nickname" placeholder="Nhập tên của bạn"></label>\n        <div class="menu-actions">
           <button class="button button-primary" data-action="play"><span class="button-icon" aria-hidden="true">▶</span> Bắt đầu</button>
           <div class="secondary-actions">
             <button id="settings-button" class="button button-soft" data-action="settings"><span aria-hidden="true">⚙</span> Cài đặt</button>
@@ -48,7 +48,7 @@
         <p id="pause-message" class="result-copy">Sẵn sàng bay tiếp chưa?</p>
         <div class="result-actions">
           <button class="button button-primary" data-action="resume">Bay tiếp</button>
-          <button class="button button-soft" data-action="home">Về trang đầu</button>
+          <button class="button button-soft" data-action="home">Về trang đầu</button>\n          <button class="button button-soft" data-action="leaderboard">Bảng xếp hạng</button>
         </div>
       </section>
 
@@ -67,7 +67,7 @@
         </div>
       </section>
 
-      <section id="settings-layer" class="modal-layer" aria-label="Cài đặt trò chơi" hidden>
+      <section id="leaderboard-layer" class="modal-layer" hidden><div class="settings-card leaderboard-card" role="dialog" aria-modal="true"><button class="button button-icon-only close-button" data-action="close-leaderboard">×</button><h2>Bảng xếp hạng Top 50</h2><p id="leaderboard-status"></p><div id="leaderboard-list"></div></div></section>\n      <section id="settings-layer" class="modal-layer" aria-label="Cài đặt trò chơi" hidden>
         <div class="settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
           <div class="settings-heading">
             <div>

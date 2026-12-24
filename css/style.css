@@ -379,3 +379,4 @@ select {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 }
+.name-entry{display:grid;gap:5px;margin:12px 0;text-align:left;color:#547871;font-size:11px;font-weight:700}.name-entry input{width:100%;padding:10px 12px;border:1px solid #d9e9df;border-radius:12px;background:#fffef9;color:#29464d;user-select:text}.leaderboard-card{max-height:80dvh;overflow:auto;pointer-events:auto}.leaderboard-card #leaderboard-list{max-height:48dvh;overflow:auto;overscroll-behavior:contain}.leaderboard-row{display:flex;justify-content:space-between;padding:7px;border-bottom:1px solid #edf1e8;font-size:12px}.leaderboard-top{font-weight:800;color:#b77a36}
