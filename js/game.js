@@ -3,7 +3,7 @@ import { loadSettings, saveSettings, loadBestScore, saveBestScore } from "./stor
 import { AudioEngine } from "./audio.js?v=fix1";
 import { Leaderboard } from "./leaderboard.js?v=fix1";
 import { Player } from "./player.js";
-import { ObstacleField } from "./obstacle.js";
+import { ObstacleField } from "./obstacle.js?v=wave1";
 import { ParticleSystem } from "./particles.js";
 import { hitsGround, collidesWithPipes } from "./collision.js";
 
