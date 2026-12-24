@@ -1,7 +1,9 @@
 const SUPABASE_URL="https://uwwikqxmbsmxujxovxlr.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_HYj_Hn_qTzZEX4ILEJfqMg_1jd8EbDW";
 const CACHE_KEY="may-nho.leaderboard.v1",LOCAL_KEY="may-nho.local-scores.v1",TIMEOUT=4000,COOLDOWN=15000;
-export function normalizeName(name){return Array.from(String(name??"").trim()).slice(0,16).join("");}\nfunction readList(key){try{const v=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(v)?v:[];}catch{return [];}}\nfunction offlineEntries(local=readList(LOCAL_KEY)){return [...readList(CACHE_KEY),...local].sort((a,b)=>b.score-a.score||String(a.created_at).localeCompare(String(b.created_at))).slice(0,50);}
+export function normalizeName(name){return Array.from(String(name??"").trim()).slice(0,16).join("");}
+function readList(key){try{const v=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(v)?v:[];}catch{return [];}}
+function offlineEntries(local=readList(LOCAL_KEY)){return [...readList(CACHE_KEY),...local].sort((a,b)=>b.score-a.score||String(a.created_at).localeCompare(String(b.created_at))).slice(0,50);}
 export class Leaderboard{
  constructor(){this.entries=[];this.lastFetch=0;this.online=false;}
  async request(url,options={}){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),TIMEOUT);try{return await fetch(url,{...options,signal:controller.signal,headers:{apikey:SUPABASE_PUBLISHABLE_KEY,...options.headers}});}finally{clearTimeout(timer);}}

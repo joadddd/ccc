@@ -186,7 +186,12 @@ function goHome() {
   setState(STATES.MENU);
 }
 
-function showTopRecord() {\n  const top = leaderboard.entries[0];\n  ui.topRecord.textContent = top ? "#1 " + top.name + " · " + top.score : "";\n}\n\nfunction finishGame() {
+function showTopRecord() {
+  const top = leaderboard.entries[0];
+  ui.topRecord.textContent = top ? "#1 " + top.name + " · " + top.score : "";
+}
+
+function finishGame() {
   if (state !== STATES.PLAYING) return;
   particles.crash(player.x, player.y);
   if (score > bestScore) {
