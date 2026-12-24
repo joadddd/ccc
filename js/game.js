@@ -124,7 +124,6 @@ function beginReady() {
   celebrated100 = false;
   score = 0;
   themeValue = 0;
-  celebrated100 = false;
   ui.toast.classList.remove("visible");
   previousBest = bestScore;
   player.reset();
@@ -274,8 +273,6 @@ function drawHills(baseY, amplitude, color, phase, step) {
   ctx.closePath();
   ctx.fill();
 }
-
-function showMilestone(){ui.toast.textContent="Chúc mừng "+playerName+" đạt 100 điểm!";ui.toast.classList.add("visible");clearTimeout(toastTimer);toastTimer=setTimeout(()=>ui.toast.classList.remove("visible"),3000);}
 
 function showMilestone() { ui.toast.textContent = "Chúc mừng " + playerName + " đạt 100 điểm!"; ui.toast.classList.add("visible"); clearTimeout(toastTimer); toastTimer = setTimeout(() => ui.toast.classList.remove("visible"), 3000); }
 
