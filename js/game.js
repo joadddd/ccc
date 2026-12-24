@@ -36,7 +36,7 @@ const ui = {
   volume: $("volume-range"),
   volumeLabel: $("volume-label"),
   difficulty: $("difficulty-select"),
-  soundIcon: $("sound-icon"), name: $("player-name"), board: $("leaderboard-layer"), boardStatus: $("leaderboard-status"), boardList: $("leaderboard-list")
+  soundIcon: $("sound-icon"), name: $("player-name"), board: $("leaderboard-layer"), boardStatus: $("leaderboard-status"), boardList: $("leaderboard-list"), boardRecord: $("leaderboard-record"), toast: $("milestone-toast"), topRecord: $("top-record")
 };
 
 let settings = loadSettings();
@@ -45,7 +45,7 @@ let score = 0;
 let previousBest = bestScore;
 let state = STATES.MENU;
 let settingsOpen = false;
-let celebrated100 = false;
+let celebrated100 = false;\nlet themeValue = 0;\nlet toastTimer = 0;
 let playerName = "";
 const leaderboard = new Leaderboard();
 let sceneTime = 0;
@@ -189,7 +189,7 @@ function finishGame() {
     saveBestScore(bestScore);
   }
   ui.recordBadge.hidden = score <= previousBest;
-  leaderboard.submit(playerName,score);
+  if(score>0) leaderboard.submitScore(playerName,score);\n  ui.topRecord.textContent=leaderboard.entries[0]?"#1 "+leaderboard.entries[0].name+" · "+leaderboard.entries[0].score:"";
   setState(STATES.GAME_OVER);
   audio.stopMusic();
   audio.playGameOver();
@@ -261,7 +261,7 @@ function drawHills(baseY, amplitude, color, phase, step) {
   ctx.fill();
 }
 
-function drawBackground() {
+function showMilestone(){ui.toast.textContent="Chúc mừng "+playerName+" đạt 100 điểm!";ui.toast.classList.add("visible");clearTimeout(toastTimer);toastTimer=setTimeout(()=>ui.toast.classList.remove("visible"),3000);}\n\nfunction drawBackground() {
   const sky = ctx.createLinearGradient(0, 0, 0, WORLD.groundY);
   sky.addColorStop(0, COLORS.skyTop);
   sky.addColorStop(0.64, "#ccebdc");
@@ -358,7 +358,7 @@ function onKeyDown(event) {
   else if (state === STATES.PLAYING) flap();
 }
 
-async function openLeaderboard(){ui.board.hidden=false;ui.boardStatus.textContent="Đang tải…";ui.boardList.textContent="";const rows=await leaderboard.load();ui.boardStatus.textContent=leaderboard.online?"Bảng xếp hạng chung (Top 50)":"Đang ngoại tuyến — dữ liệu trên máy";ui.boardList.replaceChildren(...rows.map((row,i)=>{const el=document.createElement("div");el.className="leaderboard-row"+(i===0?" leaderboard-top":"");const name=document.createElement("span");name.textContent=(i+1)+". "+row.name;const score=document.createElement("strong");score.textContent=String(row.score);el.append(name,score);return el;}));}
+async function openLeaderboard(){ui.board.hidden=false;ui.boardStatus.textContent="Đang tải…";ui.boardList.textContent="";const rows=await leaderboard.load();ui.boardStatus.textContent=leaderboard.online?"Online - Top 50":"Offline - dữ liệu trên máy";ui.boardRecord.textContent=rows.length?"#1 Kỷ lục cao nhất: "+rows[0].name+" — "+rows[0].score:"Chưa có kỷ lục nào — hãy là người đầu tiên!";ui.boardList.replaceChildren(...rows.map((row,i)=>{const el=document.createElement("div");el.className="leaderboard-row"+(i===0?" leaderboard-top":"");const name=document.createElement("span");name.textContent=(i+1)+". "+row.name;const score=document.createElement("strong");score.textContent=String(row.score);el.append(name,score);return el;}));}
 function openSettings() {
   if (state !== STATES.MENU) return;
   settingsOpen = true;
