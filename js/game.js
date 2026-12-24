@@ -123,6 +123,9 @@ function beginReady() {
   try { localStorage.setItem("may-nho.name", playerName); } catch {}
   celebrated100 = false;
   score = 0;
+  themeValue = 0;
+  celebrated100 = false;
+  ui.toast.classList.remove("visible");
   previousBest = bestScore;
   player.reset();
   obstacles.reset(settings.difficulty);
@@ -278,10 +281,6 @@ function drawBackground() {
   sky.addColorStop(1, COLORS.skyBottom);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, WORLD.width, WORLD.height);
-  const sunset = Math.max(0, 1 - Math.abs(themeValue - 1));
-  const night = Math.max(0, themeValue - 1);
-  if (sunset > 0) { ctx.fillStyle = "rgba(245,112,91," + sunset * .28 + ")"; ctx.fillRect(0,0,360,560); }
-  if (night > 0) { ctx.fillStyle = "rgba(48,48,112," + night * .40 + ")"; ctx.fillRect(0,0,360,560); ctx.fillStyle="#fff2b4"; ctx.beginPath(); ctx.arc(294,82,18,0,Math.PI*2); ctx.fill(); for(let i=0;i<24;i++){ctx.globalAlpha=.45+(i%3)*.18;ctx.fillRect((i*73+29)%350,(i*47+31)%430,2,2);} ctx.globalAlpha=1; }
 
   const glow = ctx.createRadialGradient(286, 142, 8, 286, 142, 95);
   glow.addColorStop(0, "rgba(255, 242, 187, .64)");
@@ -309,6 +308,10 @@ function drawBackground() {
 
   drawHills(484, 16, COLORS.hillFar, sceneTime * 5, 12);
   drawHills(514, 20, COLORS.hillNear, -sceneTime * 9, 10);
+  const sunset = Math.max(0, 1 - Math.abs(themeValue - 1));
+  const night = Math.max(0, themeValue - 1);
+  if (sunset > 0) { ctx.fillStyle = "rgba(242,111,89," + sunset * .24 + ")"; ctx.fillRect(0, 0, 360, WORLD.groundY); }
+  if (night > 0) { ctx.fillStyle = "rgba(48,48,112," + night * .32 + ")"; ctx.fillRect(0, 0, 360, WORLD.groundY); ctx.fillStyle="#fff2b4"; ctx.beginPath(); ctx.arc(294,82,18,0,Math.PI*2); ctx.fill(); for(let i=0;i<24;i++){ctx.globalAlpha=.45+(i%3)*.18;ctx.fillRect((i*73+29)%350,(i*47+31)%430,2,2);} ctx.globalAlpha=1; }
 }
 
 function drawGround() {
@@ -331,6 +334,9 @@ function drawGround() {
   ctx.fillRect(0, y + 34, WORLD.width, 3);
   ctx.fillStyle = "rgba(71, 139, 93, .28)";
   ctx.fillRect(0, y + 37, WORLD.width, 2);
+  const dusk = Math.max(0, 1 - Math.abs(themeValue - 1)), night = Math.max(0, themeValue - 1);
+  if (dusk > 0) { ctx.fillStyle = "rgba(237,136,99," + dusk * .24 + ")"; ctx.fillRect(0,y,WORLD.width,WORLD.height-y); }
+  if (night > 0) { ctx.fillStyle = "rgba(49,61,105," + night * .30 + ")"; ctx.fillRect(0,y,WORLD.width,WORLD.height-y); }
 }
 
 function drawScene() {
