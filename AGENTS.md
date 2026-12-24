@@ -44,6 +44,6 @@ Trước khi báo cáo hoàn thành, agent phải thực hiện:
 4. **Báo cáo ngắn gọn:** Liệt kê rõ các file đã thay đổi, tính năng đã thêm/sửa và kết quả kiểm tra cú pháp.
 
 ## 5. Quy ước mở rộng độ khó & hành vi chướng ngại vật
-- Thêm mốc điểm, tỉ lệ xuất hiện, biên độ, giới hạn tốc độ và hệ số theo DIFFICULTIES trong OBSTACLE_PROGRESSION ở js/config.js (không viết cứng số rải rác).
-- Đăng ký hành vi ống mới trong OBSTACLE_BEHAVIORS ở js/obstacle.js theo giao diện init(pipe, params, bounds) và update(pipe, dt), rồi chọn kiểu ống trong getSpawnProfile(score, difficultyKey).
-- Chuyển động ống phải tích lũy phase += moveSpeed * dt (không dùng đồng hồ thực performance.now()) và giữ js/game.js chỉ truyền dt, score, difficultyKey vào ObstacleField.
+- Thêm mốc điểm, tỉ lệ xuất hiện, biên độ, giới hạn tốc độ và hệ số theo `DIFFICULTIES` trong `OBSTACLE_PROGRESSION` ở `js/config.js` (không viết cứng số rải rác).
+- Đăng ký hành vi ống mới trong `OBSTACLE_BEHAVIORS` ở `js/obstacle.js` theo giao diện `init(pipe, params, bounds)` và `update(pipe, dt)`, rồi chọn kiểu ống trong `getSpawnProfile(score, difficultyKey)`.
+- Chuyển động ống phải tích lũy `phase += moveSpeed * dt` (không dùng đồng hồ thực `performance.now()`) và giữ `js/game.js` chỉ truyền `dt`, `score`, `difficultyKey` vào `ObstacleField`.
