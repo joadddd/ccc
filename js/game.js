@@ -45,7 +45,9 @@ let score = 0;
 let previousBest = bestScore;
 let state = STATES.MENU;
 let settingsOpen = false;
-let celebrated100 = false;\nlet themeValue = 0;\nlet toastTimer = 0;
+let celebrated100 = false;
+let themeValue = 0;
+let toastTimer = 0;
 let playerName = "";
 const leaderboard = new Leaderboard();
 let sceneTime = 0;
@@ -189,7 +191,8 @@ function finishGame() {
     saveBestScore(bestScore);
   }
   ui.recordBadge.hidden = score <= previousBest;
-  if(score>0) leaderboard.submitScore(playerName,score);\n  ui.topRecord.textContent=leaderboard.entries[0]?"#1 "+leaderboard.entries[0].name+" · "+leaderboard.entries[0].score:"";
+  if(score>0) leaderboard.submitScore(playerName,score);
+  ui.topRecord.textContent=leaderboard.entries[0]?"#1 "+leaderboard.entries[0].name+" · "+leaderboard.entries[0].score:"";
   setState(STATES.GAME_OVER);
   audio.stopMusic();
   audio.playGameOver();
@@ -197,6 +200,8 @@ function finishGame() {
 }
 
 function update(dt) {
+  const themeTarget = score >= 100 ? 2 : score >= 50 ? 1 : 0;
+  themeValue += (themeTarget - themeValue) * Math.min(1, dt / 1.7);
   if (state === STATES.MENU || state === STATES.READY || state === STATES.PLAYING) sceneTime += dt;
   particles.update(dt);
 
@@ -220,6 +225,7 @@ function update(dt) {
   const passed = obstacles.update(dt, score, settings.difficulty);
   if (passed > 0) {
     score += passed;
+    if (!celebrated100 && score >= 100) { celebrated100 = true; showMilestone(); particles.emit(180, 55, 28, true); audio.playScore(); }
     for (let i = 0; i < passed; i += 1) {
       audio.playScore();
       particles.emit(player.x + 8, player.y, 8);
@@ -261,13 +267,21 @@ function drawHills(baseY, amplitude, color, phase, step) {
   ctx.fill();
 }
 
-function showMilestone(){ui.toast.textContent="Chúc mừng "+playerName+" đạt 100 điểm!";ui.toast.classList.add("visible");clearTimeout(toastTimer);toastTimer=setTimeout(()=>ui.toast.classList.remove("visible"),3000);}\n\nfunction drawBackground() {
+function showMilestone(){ui.toast.textContent="Chúc mừng "+playerName+" đạt 100 điểm!";ui.toast.classList.add("visible");clearTimeout(toastTimer);toastTimer=setTimeout(()=>ui.toast.classList.remove("visible"),3000);}
+
+function showMilestone() { ui.toast.textContent = "Chúc mừng " + playerName + " đạt 100 điểm!"; ui.toast.classList.add("visible"); clearTimeout(toastTimer); toastTimer = setTimeout(() => ui.toast.classList.remove("visible"), 3000); }
+
+function drawBackground() {
   const sky = ctx.createLinearGradient(0, 0, 0, WORLD.groundY);
   sky.addColorStop(0, COLORS.skyTop);
   sky.addColorStop(0.64, "#ccebdc");
   sky.addColorStop(1, COLORS.skyBottom);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+  const sunset = Math.max(0, 1 - Math.abs(themeValue - 1));
+  const night = Math.max(0, themeValue - 1);
+  if (sunset > 0) { ctx.fillStyle = "rgba(245,112,91," + sunset * .28 + ")"; ctx.fillRect(0,0,360,560); }
+  if (night > 0) { ctx.fillStyle = "rgba(48,48,112," + night * .40 + ")"; ctx.fillRect(0,0,360,560); ctx.fillStyle="#fff2b4"; ctx.beginPath(); ctx.arc(294,82,18,0,Math.PI*2); ctx.fill(); for(let i=0;i<24;i++){ctx.globalAlpha=.45+(i%3)*.18;ctx.fillRect((i*73+29)%350,(i*47+31)%430,2,2);} ctx.globalAlpha=1; }
 
   const glow = ctx.createRadialGradient(286, 142, 8, 286, 142, 95);
   glow.addColorStop(0, "rgba(255, 242, 187, .64)");
