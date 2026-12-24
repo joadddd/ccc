@@ -1,7 +1,7 @@
 import { WORLD, COLORS, DIFFICULTIES } from "./config.js";
 import { loadSettings, saveSettings, loadBestScore, saveBestScore } from "./storage.js";
-import { AudioEngine } from "./audio.js?v=meme-aabadd2";
-import { Leaderboard } from "./leaderboard.js";
+import { AudioEngine } from "./audio.js?v=fix1";
+import { Leaderboard } from "./leaderboard.js?v=fix1";
 import { Player } from "./player.js";
 import { ObstacleField } from "./obstacle.js";
 import { ParticleSystem } from "./particles.js";
@@ -186,7 +186,7 @@ function goHome() {
   setState(STATES.MENU);
 }
 
-function finishGame() {
+function showTopRecord() {\n  const top = leaderboard.entries[0];\n  ui.topRecord.textContent = top ? "#1 " + top.name + " · " + top.score : "";\n}\n\nfunction finishGame() {
   if (state !== STATES.PLAYING) return;
   particles.crash(player.x, player.y);
   if (score > bestScore) {
@@ -446,7 +446,7 @@ document.addEventListener("visibilitychange", () => {
   lastFrame = 0;
   if (document.hidden) {
     if (state === STATES.PLAYING) pauseGame(true);
-    audio.pauseMusic();
+    audio.suspend();
   }
 });
 
