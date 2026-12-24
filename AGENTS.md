@@ -42,3 +42,8 @@ Trước khi báo cáo hoàn thành, agent phải thực hiện:
 2. **Kiểm tra import ES Module:** Xác nhận mọi câu lệnh `import`/`export` có đúng đường dẫn tương đối và đuôi `.js`.
 3. **Kiểm tra logic hồi quy:** Đảm bảo không làm hỏng các tính năng cốt lõi (tính điểm không trùng `passed`, lưu Best Score & Settings an toàn, chuyển trạng thái `MENU -> READY -> PLAYING -> GAME_OVER`, tạm dừng khi chuyển tab).
 4. **Báo cáo ngắn gọn:** Liệt kê rõ các file đã thay đổi, tính năng đã thêm/sửa và kết quả kiểm tra cú pháp.
+
+## 5. Quy ước mở rộng độ khó & hành vi chướng ngại vật
+- Thêm mốc điểm, tỉ lệ xuất hiện, biên độ, giới hạn tốc độ và hệ số theo DIFFICULTIES trong OBSTACLE_PROGRESSION ở js/config.js (không viết cứng số rải rác).
+- Đăng ký hành vi ống mới trong OBSTACLE_BEHAVIORS ở js/obstacle.js theo giao diện init(pipe, params, bounds) và update(pipe, dt), rồi chọn kiểu ống trong getSpawnProfile(score, difficultyKey).
+- Chuyển động ống phải tích lũy phase += moveSpeed * dt (không dùng đồng hồ thực performance.now()) và giữ js/game.js chỉ truyền dt, score, difficultyKey vào ObstacleField.
