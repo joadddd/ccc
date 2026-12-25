@@ -584,7 +584,7 @@ export function drawVietnamGround(ctx, scenery, time, themeValue) {
     const tile = assets.stages[key].ground;
     ctx.save();
     ctx.globalAlpha = alpha;
-    for (let x = -shift; x < WORLD.width; x += 64) {
+    for (let x = -shift - 64; x < WORLD.width + 64; x += 64) {
       ctx.drawImage(tile, x, WORLD.groundY);
     }
     ctx.restore();
