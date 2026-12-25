@@ -1,4 +1,5 @@
-import { WORLD, COLORS, DIFFICULTIES, OBSTACLE_PROGRESSION, clamp, randomBetween } from "./config.js?v=wave1";
+import { WORLD, DIFFICULTIES, OBSTACLE_PROGRESSION, clamp, randomBetween } from "./config.js?v=wave1";
+import { ACTIVE_ART_STYLE, drawBambooPipeTre2 } from "./artStyle.js?v=vn1";
 
 const TWO_PI = Math.PI * 2;
 
@@ -6,65 +7,6 @@ function resolveDifficultyKey(difficultyKey) {
   return Object.prototype.hasOwnProperty.call(DIFFICULTIES, difficultyKey)
     ? difficultyKey
     : "normal";
-}
-
-function roundedRect(ctx, x, y, width, height, radius) {
-  if (height <= 0 || width <= 0) return;
-  const r = Math.min(radius, width / 2, height / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + width - r, y);
-  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
-  ctx.lineTo(x + width, y + height - r);
-  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
-  ctx.lineTo(x + r, y + height);
-  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
-}
-
-function drawPipe(ctx, x, y, width, height, edge) {
-  if (height < 14) return;
-  const capHeight = 17;
-  const capY = edge === "bottom" ? y + height - capHeight : y;
-  const bodyY = edge === "bottom" ? y : y + capHeight - 1;
-  const bodyHeight = Math.max(0, height - capHeight + 1);
-  const bodyGradient = ctx.createLinearGradient(x, 0, x + width, 0);
-  bodyGradient.addColorStop(0, "#348e7e");
-  bodyGradient.addColorStop(0.18, COLORS.pipe);
-  bodyGradient.addColorStop(0.7, "#65c7a4");
-  bodyGradient.addColorStop(1, "#2e887b");
-
-  ctx.save();
-  ctx.shadowColor = "rgba(38, 93, 81, .18)";
-  ctx.shadowBlur = 7;
-  ctx.shadowOffsetX = 2;
-  ctx.fillStyle = bodyGradient;
-  roundedRect(ctx, x + 4, bodyY, width - 8, bodyHeight, 8);
-  ctx.fill();
-  ctx.shadowColor = "transparent";
-  ctx.fillStyle = bodyGradient;
-  roundedRect(ctx, x, capY, width, capHeight, 6);
-  ctx.fill();
-
-  ctx.lineWidth = 1.4;
-  ctx.strokeStyle = "rgba(34, 117, 99, .6)";
-  roundedRect(ctx, x + 4, bodyY, width - 8, bodyHeight, 8);
-  ctx.stroke();
-  roundedRect(ctx, x, capY, width, capHeight, 6);
-  ctx.stroke();
-
-  ctx.strokeStyle = "rgba(214, 255, 222, .72)";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(x + 11, bodyY + 5);
-  ctx.lineTo(x + 11, bodyY + Math.max(6, bodyHeight - 5));
-  ctx.stroke();
-
-  ctx.fillStyle = "rgba(255,255,255,.28)";
-  ctx.fillRect(x + 6, capY + (edge === "bottom" ? 2 : 3), width - 12, 2);
-  ctx.restore();
 }
 
 export const OBSTACLE_BEHAVIORS = Object.freeze({
@@ -229,8 +171,10 @@ export class ObstacleField {
     for (const pipe of this.pipes) {
       const gapTop = pipe.gapY - pipe.gap / 2;
       const gapBottom = pipe.gapY + pipe.gap / 2;
-      drawPipe(ctx, pipe.x, 0, WORLD.pipeWidth, gapTop, "bottom");
-      drawPipe(ctx, pipe.x, gapBottom, WORLD.pipeWidth, WORLD.groundY - gapBottom, "top");
+      const isWave = pipe.behavior === "verticalWave";
+      const dir = isWave ? Math.cos(pipe.phase) : 0;
+      drawBambooPipeTre2(ctx, pipe.x, gapTop, 0, WORLD.pipeWidth, { isWave, isUpper: true, dir }, ACTIVE_ART_STYLE);
+      drawBambooPipeTre2(ctx, pipe.x, gapBottom, WORLD.groundY, WORLD.pipeWidth, { isWave, isUpper: false, dir }, ACTIVE_ART_STYLE);
     }
   }
 
