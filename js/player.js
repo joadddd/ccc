@@ -1,5 +1,5 @@
-import { WORLD, clamp } from "./config.js";
-import { ACTIVE_ART_STYLE, drawBirdChimB } from "./artStyle.js?v=vn1";
+import { WORLD, clamp } from "./config.js?v=px1";
+import { drawBirdPixel } from "./artStyle.js?v=px1";
 
 export class Player {
   constructor() {
@@ -33,11 +33,15 @@ export class Player {
   }
 
   draw(ctx, time, idle = false, stunned = false) {
-    drawBirdChimB(
-      ctx,
-      { x: this.x, y: this.y, angle: this.angle, wingTime: this.wingTime, time, idle, stunned },
-      ACTIVE_ART_STYLE
-    );
+    drawBirdPixel(ctx, {
+      x: this.x,
+      y: this.y,
+      angle: this.angle,
+      wingTime: this.wingTime,
+      time,
+      idle,
+      stunned
+    });
   }
 
   getCircle() {
