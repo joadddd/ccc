@@ -1,4 +1,4 @@
-import { COLORS, randomBetween } from "./config.js";
+import { COLORS, randomBetween } from "./config.js?v=px1";
 
 export class ParticleSystem {
   constructor() {
@@ -55,9 +55,7 @@ export class ParticleSystem {
     for (const item of this.items) {
       ctx.globalAlpha = Math.max(0, item.life / item.maxLife);
       ctx.fillStyle = item.color;
-      ctx.beginPath();
-      ctx.arc(item.x, item.y, item.size, 0, Math.PI * 2);
-      ctx.fill();
+      const sz = Math.max(2, Math.round(item.size / 2) * 2); ctx.fillRect(Math.round(item.x / 2) * 2, Math.round(item.y / 2) * 2, sz, sz);
     }
     ctx.globalAlpha = 1;
   }
