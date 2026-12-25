@@ -1,12 +1,12 @@
-import { WORLD, DIFFICULTIES } from "./config.js";
-import { ACTIVE_ART_STYLE, createVietnamScenery, drawVietnamBackground, drawVietnamGround } from "./artStyle.js?v=vn1";
-import { loadSettings, saveSettings, loadBestScore, saveBestScore } from "./storage.js";
-import { AudioEngine } from "./audio.js?v=fix1";
-import { Leaderboard, normalizeName } from "./leaderboard.js?v=lb2";
-import { Player } from "./player.js?v=vn1";
-import { ObstacleField } from "./obstacle.js?v=vn1";
-import { ParticleSystem } from "./particles.js";
-import { hitsGround, collidesWithPipes } from "./collision.js";
+import { WORLD, DIFFICULTIES } from "./config.js?v=px1";
+import { createVietnamScenery, drawVietnamBackground, drawVietnamGround } from "./artStyle.js?v=px1";
+import { loadSettings, saveSettings, loadBestScore, saveBestScore } from "./storage.js?v=px1";
+import { AudioEngine } from "./audio.js?v=px1";
+import { Leaderboard, normalizeName } from "./leaderboard.js?v=px1";
+import { Player } from "./player.js?v=px1";
+import { ObstacleField } from "./obstacle.js?v=px1";
+import { ParticleSystem } from "./particles.js?v=px1";
+import { hitsGround, collidesWithPipes } from "./collision.js?v=px1";
 
 const STATES = Object.freeze({
   MENU: "MENU",
@@ -37,7 +37,7 @@ const ui = {
   volume: $("volume-range"),
   volumeLabel: $("volume-label"),
   difficulty: $("difficulty-select"),
-  soundIcon: $("sound-icon"), name: $("player-name"), nameHint: $("name-hint"), board: $("leaderboard-layer"), boardStatus: $("leaderboard-status"), boardList: $("leaderboard-list"), boardRecord: $("leaderboard-record"), toast: $("milestone-toast"), topRecord: $("top-record")
+  soundIcon: $("sound-icon"), name: $("player-name"), nameHint: $("name-hint"), board: $("leaderboard-layer"), boardStatus: $("leaderboard-status"), boardList: $("leaderboard-list"), boardRecord: $("leaderboard-record"), toast: $("milestone-toast"), topRecord: $("top-record"), hudTopName: $("hud-top-name"), hudTopScore: $("hud-top-score"), hudPlayerName: $("hud-player-name"), hudSoundBtn: $("hud-sound-btn"), hudSoundOn: $("hud-sound-on"), hudSoundOff: $("hud-sound-off"), hudPauseBtn: $("hud-pause-btn"), hudPauseIcon: $("hud-pause-icon"), hudResumeIcon: $("hud-resume-icon")
 };
 
 let settings = loadSettings();
@@ -65,14 +65,15 @@ const scenery = createVietnamScenery();
 
 
 function resizeCanvas() {
- if (!ctx) return;
- const rect=canvas.getBoundingClientRect();
- pixelRatio=Math.min(window.devicePixelRatio||1,2);
- canvas.width=Math.max(1,Math.round(rect.width*pixelRatio));
- canvas.height=Math.max(1,Math.round(rect.height*pixelRatio));
- viewScale=Math.min(rect.width/WORLD.width,rect.height/WORLD.height);
- viewOffsetX=(rect.width-WORLD.width*viewScale)/2;
- viewOffsetY=(rect.height-WORLD.height*viewScale)/2;
+  if (!ctx) return;
+  pixelRatio = Math.max(1, Math.min(2, Math.floor(window.devicePixelRatio || 1)));
+  canvas.width = WORLD.width * pixelRatio;
+  canvas.height = WORLD.height * pixelRatio;
+  ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  viewScale = 1;
+  viewOffsetX = 0;
+  viewOffsetY = 0;
 }
 function setState(next) {
   state = next;
@@ -90,6 +91,9 @@ function refreshHud() {
   ui.score.textContent = String(score);
   ui.finalScore.textContent = String(score);
   ui.finalBest.textContent = String(bestScore);
+  if (ui.hudPlayerName) ui.hudPlayerName.textContent = readPlayerName() || playerName || "Khách";
+  if (ui.hudPauseIcon) ui.hudPauseIcon.hidden = state === STATES.PAUSED;
+  if (ui.hudResumeIcon) ui.hudResumeIcon.hidden = state !== STATES.PAUSED;
 }
 
 function updateSettingsControls() {
@@ -101,8 +105,10 @@ function updateSettingsControls() {
   ui.volumeLabel.textContent = Math.round(settings.volume * 100) + "%";
   ui.difficulty.value = settings.difficulty;
   const soundOn = settings.sfx || settings.bgm;
-  ui.soundIcon.textContent = soundOn ? "♫" : "♪";
-  document.querySelector('[data-action="quick-sound"]').setAttribute("aria-pressed", String(soundOn));
+  if (ui.soundIcon) ui.soundIcon.textContent = soundOn ? "🔊" : "🔇";
+  document.querySelectorAll('[data-action="quick-sound"]').forEach(btn => btn.setAttribute("aria-pressed", String(soundOn)));
+  if (ui.hudSoundOn) ui.hudSoundOn.hidden = !soundOn;
+  if (ui.hudSoundOff) ui.hudSoundOff.hidden = soundOn;
 }
 
 function applySettings(next) {
@@ -199,10 +205,14 @@ function showTopRecord() {
   const top = leaderboard.entries[0];
   if (!top) {
     ui.topRecord.textContent = "";
+    if (ui.hudTopName) ui.hudTopName.textContent = "Chưa có";
+    if (ui.hudTopScore) ui.hudTopScore.textContent = "0";
     return;
   }
   const prefix = leaderboard.online ? "#1 " : "Offline #1 ";
   ui.topRecord.textContent = prefix + top.name + " · " + String(top.score);
+  if (ui.hudTopName) ui.hudTopName.textContent = top.name;
+  if (ui.hudTopScore) ui.hudTopScore.textContent = String(top.score);
 }
 
 function renderLeaderboard(rows) {
@@ -298,23 +308,33 @@ function update(dt) {
 function showMilestone() { ui.toast.textContent = "Chúc mừng " + playerName + " đạt 100 điểm!"; ui.toast.classList.add("visible"); clearTimeout(toastTimer); toastTimer = setTimeout(() => ui.toast.classList.remove("visible"), 3000); }
 
 function drawBackground() {
-  drawVietnamBackground(ctx, scenery, sceneTime, themeValue, ACTIVE_ART_STYLE);
+  drawVietnamBackground(ctx, scenery, sceneTime, themeValue);
 }
 
 function drawGround() {
-  drawVietnamGround(ctx, scenery, sceneTime, themeValue, ACTIVE_ART_STYLE);
+  drawVietnamGround(ctx, scenery, sceneTime, themeValue);
 }
 
 function drawScene() {
- if(!ctx)return;
- ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);
- ctx.fillStyle="#b9e7e8";ctx.fillRect(0,0,canvas.width,canvas.height);
- ctx.save();ctx.setTransform(pixelRatio*viewScale,0,0,pixelRatio*viewScale,pixelRatio*viewOffsetX,pixelRatio*viewOffsetY);
- ctx.beginPath();ctx.rect(0,0,360,640);ctx.clip();
- const shake=particles.getShakeOffset();ctx.translate(shake.x,shake.y);
- drawBackground();if(state!==STATES.MENU&&state!==STATES.READY)obstacles.draw(ctx);
- drawGround();player.draw(ctx, sceneTime, state === STATES.MENU || state === STATES.READY, state === STATES.GAME_OVER);particles.draw(ctx);
- if(particles.flash>0){ctx.fillStyle="rgba(255,255,255,"+Math.min(.62,particles.flash*1.8)+")";ctx.fillRect(0,0,360,640);}ctx.restore();
+  if (!ctx) return;
+  ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, WORLD.width, WORLD.height);
+  const shake = particles.getShakeOffset();
+  const sx = Math.round(shake.x / 2) * 2;
+  const sy = Math.round(shake.y / 2) * 2;
+  ctx.save();
+  ctx.translate(sx, sy);
+  drawBackground();
+  if (state !== STATES.MENU && state !== STATES.READY) obstacles.draw(ctx);
+  drawGround();
+  player.draw(ctx, sceneTime, state === STATES.MENU || state === STATES.READY, state === STATES.GAME_OVER);
+  particles.draw(ctx);
+  if (particles.flash > 0) {
+    ctx.fillStyle = "rgba(255,248,224," + Math.min(0.55, particles.flash * 1.6).toFixed(2) + ")";
+    ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+  }
+  ctx.restore();
 }
 function frame(now) {
   const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.05) : 0;
