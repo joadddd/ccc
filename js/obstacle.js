@@ -1,5 +1,5 @@
-import { WORLD, DIFFICULTIES, OBSTACLE_PROGRESSION, clamp, randomBetween } from "./config.js?v=wave1";
-import { ACTIVE_ART_STYLE, drawBambooPipeTre2 } from "./artStyle.js?v=vn1";
+import { WORLD, DIFFICULTIES, OBSTACLE_PROGRESSION, clamp, randomBetween } from "./config.js?v=px1";
+import { drawBambooPixel } from "./artStyle.js?v=px1";
 
 const TWO_PI = Math.PI * 2;
 
@@ -173,8 +173,8 @@ export class ObstacleField {
       const gapBottom = pipe.gapY + pipe.gap / 2;
       const isWave = pipe.behavior === "verticalWave";
       const dir = isWave ? Math.cos(pipe.phase) : 0;
-      drawBambooPipeTre2(ctx, pipe.x, gapTop, 0, WORLD.pipeWidth, { isWave, isUpper: true, dir }, ACTIVE_ART_STYLE);
-      drawBambooPipeTre2(ctx, pipe.x, gapBottom, WORLD.groundY, WORLD.pipeWidth, { isWave, isUpper: false, dir }, ACTIVE_ART_STYLE);
+      drawBambooPixel(ctx, pipe.x, gapTop, 0, WORLD.pipeWidth, { isWave, isUpper: true, dir });
+      drawBambooPixel(ctx, pipe.x, gapBottom, WORLD.groundY, WORLD.pipeWidth, { isWave, isUpper: false, dir });
     }
   }
 
