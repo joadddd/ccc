@@ -92,8 +92,8 @@ function refreshHud() {
   ui.finalScore.textContent = String(score);
   ui.finalBest.textContent = String(bestScore);
   if (ui.hudPlayerName) ui.hudPlayerName.textContent = readPlayerName() || playerName || "Khách";
-  if (ui.hudPauseIcon) ui.hudPauseIcon.hidden = state === STATES.PAUSED;
-  if (ui.hudResumeIcon) ui.hudResumeIcon.hidden = state !== STATES.PAUSED;
+  if (ui.hudPauseIcon) ui.hudPauseIcon.toggleAttribute("hidden", state === STATES.PAUSED);
+  if (ui.hudResumeIcon) ui.hudResumeIcon.toggleAttribute("hidden", state !== STATES.PAUSED);
 }
 
 function updateSettingsControls() {
@@ -107,8 +107,8 @@ function updateSettingsControls() {
   const soundOn = settings.sfx || settings.bgm;
   if (ui.soundIcon) ui.soundIcon.textContent = soundOn ? "🔊" : "🔇";
   document.querySelectorAll('[data-action="quick-sound"]').forEach(btn => btn.setAttribute("aria-pressed", String(soundOn)));
-  if (ui.hudSoundOn) ui.hudSoundOn.hidden = !soundOn;
-  if (ui.hudSoundOff) ui.hudSoundOff.hidden = soundOn;
+  if (ui.hudSoundOn) ui.hudSoundOn.toggleAttribute("hidden", !soundOn);
+  if (ui.hudSoundOff) ui.hudSoundOff.toggleAttribute("hidden", soundOn);
 }
 
 function applySettings(next) {
@@ -319,7 +319,7 @@ function drawScene() {
   if (!ctx) return;
   ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
   ctx.imageSmoothingEnabled = false;
-  ctx.clearRect(0, 0, WORLD.width, WORLD.height);
+  ctx.fillStyle = themeValue >= 1.5 ? "#131e3d" : themeValue >= 0.5 ? "#694c8a" : "#59b6ea"; ctx.fillRect(0, 0, WORLD.width, WORLD.height);
   const shake = particles.getShakeOffset();
   const sx = Math.round(shake.x / 2) * 2;
   const sy = Math.round(shake.y / 2) * 2;
