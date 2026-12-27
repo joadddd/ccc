@@ -1,12 +1,11 @@
-import { WORLD, DIFFICULTIES } from "./config.js?v=px1";
-import { createVietnamScenery, drawVietnamBackground, drawVietnamGround } from "./artStyle.js?v=px1";
-import { loadSettings, saveSettings, loadBestScore, saveBestScore } from "./storage.js?v=px1";
-import { AudioEngine } from "./audio.js?v=px1";
-import { Leaderboard, normalizeName } from "./leaderboard.js?v=px1";
-import { Player } from "./player.js?v=px1";
-import { ObstacleField } from "./obstacle.js?v=px1";
-import { ParticleSystem } from "./particles.js?v=px1";
-import { hitsGround, collidesWithPipes } from "./collision.js?v=px1";
+import { WORLD, COLORS, DIFFICULTIES } from "./config.js";
+import { loadSettings, saveSettings, loadBestScore, saveBestScore } from "./storage.js";
+import { AudioEngine } from "./audio.js?v=fix1";
+import { Leaderboard, normalizeName } from "./leaderboard.js?v=lb2";
+import { Player } from "./player.js";
+import { ObstacleField } from "./obstacle.js?v=wave1";
+import { ParticleSystem } from "./particles.js";
+import { hitsGround, collidesWithPipes } from "./collision.js";
 
 const STATES = Object.freeze({
   MENU: "MENU",
@@ -37,7 +36,7 @@ const ui = {
   volume: $("volume-range"),
   volumeLabel: $("volume-label"),
   difficulty: $("difficulty-select"),
-  soundIcon: $("sound-icon"), name: $("player-name"), nameHint: $("name-hint"), board: $("leaderboard-layer"), boardStatus: $("leaderboard-status"), boardList: $("leaderboard-list"), boardRecord: $("leaderboard-record"), toast: $("milestone-toast"), topRecord: $("top-record"), hudTopName: $("hud-top-name"), hudTopScore: $("hud-top-score"), hudPlayerName: $("hud-player-name"), hudSoundBtn: $("hud-sound-btn"), hudSoundOn: $("hud-sound-on"), hudSoundOff: $("hud-sound-off"), hudPauseBtn: $("hud-pause-btn"), hudPauseIcon: $("hud-pause-icon"), hudResumeIcon: $("hud-resume-icon")
+  soundIcon: $("sound-icon"), name: $("player-name"), nameHint: $("name-hint"), board: $("leaderboard-layer"), boardStatus: $("leaderboard-status"), boardList: $("leaderboard-list"), boardRecord: $("leaderboard-record"), toast: $("milestone-toast"), topRecord: $("top-record")
 };
 
 let settings = loadSettings();
@@ -61,19 +60,25 @@ const audio = new AudioEngine(settings);
 const player = new Player();
 const obstacles = new ObstacleField();
 const particles = new ParticleSystem();
-const scenery = createVietnamScenery();
 
+const clouds = [
+  { x: 34, y: 104, scale: 0.72, speed: 8 },
+  { x: 154, y: 175, scale: 0.52, speed: 12 },
+  { x: 286, y: 92, scale: 0.82, speed: 7 },
+  { x: 405, y: 208, scale: 0.62, speed: 10 },
+  { x: 505, y: 133, scale: 0.45, speed: 15 },
+  { x: 615, y: 252, scale: 0.74, speed: 9 }
+];
 
 function resizeCanvas() {
-  if (!ctx) return;
-  pixelRatio = Math.max(1, Math.min(2, Math.floor(window.devicePixelRatio || 1)));
-  canvas.width = WORLD.width * pixelRatio;
-  canvas.height = WORLD.height * pixelRatio;
-  ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-  ctx.imageSmoothingEnabled = false;
-  viewScale = 1;
-  viewOffsetX = 0;
-  viewOffsetY = 0;
+ if (!ctx) return;
+ const rect=canvas.getBoundingClientRect();
+ pixelRatio=Math.min(window.devicePixelRatio||1,2);
+ canvas.width=Math.max(1,Math.round(rect.width*pixelRatio));
+ canvas.height=Math.max(1,Math.round(rect.height*pixelRatio));
+ viewScale=Math.min(rect.width/WORLD.width,rect.height/WORLD.height);
+ viewOffsetX=(rect.width-WORLD.width*viewScale)/2;
+ viewOffsetY=(rect.height-WORLD.height*viewScale)/2;
 }
 function setState(next) {
   state = next;
@@ -91,9 +96,6 @@ function refreshHud() {
   ui.score.textContent = String(score);
   ui.finalScore.textContent = String(score);
   ui.finalBest.textContent = String(bestScore);
-  if (ui.hudPlayerName) ui.hudPlayerName.textContent = readPlayerName() || playerName || "Khách";
-  if (ui.hudPauseIcon) ui.hudPauseIcon.toggleAttribute("hidden", state === STATES.PAUSED);
-  if (ui.hudResumeIcon) ui.hudResumeIcon.toggleAttribute("hidden", state !== STATES.PAUSED);
 }
 
 function updateSettingsControls() {
@@ -105,10 +107,8 @@ function updateSettingsControls() {
   ui.volumeLabel.textContent = Math.round(settings.volume * 100) + "%";
   ui.difficulty.value = settings.difficulty;
   const soundOn = settings.sfx || settings.bgm;
-  if (ui.soundIcon) ui.soundIcon.textContent = soundOn ? "🔊" : "🔇";
-  document.querySelectorAll('[data-action="quick-sound"]').forEach(btn => btn.setAttribute("aria-pressed", String(soundOn)));
-  if (ui.hudSoundOn) ui.hudSoundOn.toggleAttribute("hidden", !soundOn);
-  if (ui.hudSoundOff) ui.hudSoundOff.toggleAttribute("hidden", soundOn);
+  ui.soundIcon.textContent = soundOn ? "♫" : "♪";
+  document.querySelector('[data-action="quick-sound"]').setAttribute("aria-pressed", String(soundOn));
 }
 
 function applySettings(next) {
@@ -205,14 +205,10 @@ function showTopRecord() {
   const top = leaderboard.entries[0];
   if (!top) {
     ui.topRecord.textContent = "";
-    if (ui.hudTopName) ui.hudTopName.textContent = "Chưa có";
-    if (ui.hudTopScore) ui.hudTopScore.textContent = "0";
     return;
   }
   const prefix = leaderboard.online ? "#1 " : "Offline #1 ";
   ui.topRecord.textContent = prefix + top.name + " · " + String(top.score);
-  if (ui.hudTopName) ui.hudTopName.textContent = top.name;
-  if (ui.hudTopScore) ui.hudTopScore.textContent = String(top.score);
 }
 
 function renderLeaderboard(rows) {
@@ -305,36 +301,111 @@ function update(dt) {
   }
 }
 
+function drawCloud(x, y, scale, alpha) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = "#fffdf3";
+  ctx.beginPath();
+  ctx.ellipse(0, 4, 29, 10, 0, 0, Math.PI * 2);
+  ctx.arc(-15, 1, 10, 0, Math.PI * 2);
+  ctx.arc(-2, -5, 15, 0, Math.PI * 2);
+  ctx.arc(14, 0, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawHills(baseY, amplitude, color, phase, step) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, WORLD.groundY);
+  for (let x = 0; x <= WORLD.width; x += step) {
+    const y = baseY + Math.sin((x + phase) / 58) * amplitude + Math.sin((x + phase) / 113) * amplitude * 0.42;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(WORLD.width, WORLD.groundY);
+  ctx.closePath();
+  ctx.fill();
+}
+
 function showMilestone() { ui.toast.textContent = "Chúc mừng " + playerName + " đạt 100 điểm!"; ui.toast.classList.add("visible"); clearTimeout(toastTimer); toastTimer = setTimeout(() => ui.toast.classList.remove("visible"), 3000); }
 
 function drawBackground() {
-  drawVietnamBackground(ctx, scenery, sceneTime, themeValue);
+  const sky = ctx.createLinearGradient(0, 0, 0, WORLD.groundY);
+  sky.addColorStop(0, COLORS.skyTop);
+  sky.addColorStop(0.64, "#ccebdc");
+  sky.addColorStop(1, COLORS.skyBottom);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+
+  const glow = ctx.createRadialGradient(286, 142, 8, 286, 142, 95);
+  glow.addColorStop(0, "rgba(255, 242, 187, .64)");
+  glow.addColorStop(1, "rgba(255, 242, 187, 0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(180, 35, 180, 220);
+
+  for (const cloud of clouds) {
+    const wrapWidth = 480;
+    const x = ((cloud.x - sceneTime * cloud.speed + 620) % wrapWidth) - 90;
+    drawCloud(x, cloud.y, cloud.scale, 0.57);
+  }
+
+  const cityShift = (sceneTime * 12) % 390;
+  for (let i = 0; i < 15; i += 1) {
+    const x = ((i * 31 - cityShift + 390) % 390) - 20;
+    const height = 17 + ((i * 19) % 29);
+    const y = 466 - height;
+    ctx.fillStyle = "rgba(124, 181, 166, .23)";
+    ctx.fillRect(x, y, 18, height);
+    ctx.fillStyle = "rgba(255, 249, 219, .42)";
+    ctx.fillRect(x + 5, y + 7, 3, 4);
+    ctx.fillRect(x + 11, y + 15, 3, 4);
+  }
+
+  drawHills(484, 16, COLORS.hillFar, sceneTime * 5, 12);
+  drawHills(514, 20, COLORS.hillNear, -sceneTime * 9, 10);
+  const sunset = Math.max(0, 1 - Math.abs(themeValue - 1));
+  const night = Math.max(0, themeValue - 1);
+  if (sunset > 0) { ctx.fillStyle = "rgba(242,111,89," + sunset * .24 + ")"; ctx.fillRect(0, 0, 360, WORLD.groundY); }
+  if (night > 0) { ctx.fillStyle = "rgba(48,48,112," + night * .32 + ")"; ctx.fillRect(0, 0, 360, WORLD.groundY); ctx.fillStyle="#fff2b4"; ctx.beginPath(); ctx.arc(294,82,18,0,Math.PI*2); ctx.fill(); for(let i=0;i<24;i++){ctx.globalAlpha=.45+(i%3)*.18;ctx.fillRect((i*73+29)%350,(i*47+31)%430,2,2);} ctx.globalAlpha=1; }
 }
 
 function drawGround() {
-  drawVietnamGround(ctx, scenery, sceneTime, themeValue);
+  const y = WORLD.groundY;
+  ctx.fillStyle = "#b8df8c";
+  ctx.fillRect(0, y, WORLD.width, WORLD.height - y);
+  ctx.fillStyle = COLORS.ground;
+  ctx.fillRect(0, y + 6, WORLD.width, WORLD.height - y - 6);
+  ctx.fillStyle = COLORS.groundDark;
+  ctx.fillRect(0, y, WORLD.width, 5);
+
+  const shift = (sceneTime * 46) % 28;
+  for (let x = -28 + shift; x < WORLD.width + 28; x += 28) {
+    ctx.fillStyle = "rgba(255,255,255,.35)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + 18 + ((x / 28) % 2) * 8, 7, 2, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#7cbd76";
+  ctx.fillRect(0, y + 34, WORLD.width, 3);
+  ctx.fillStyle = "rgba(71, 139, 93, .28)";
+  ctx.fillRect(0, y + 37, WORLD.width, 2);
+  const dusk = Math.max(0, 1 - Math.abs(themeValue - 1)), night = Math.max(0, themeValue - 1);
+  if (dusk > 0) { ctx.fillStyle = "rgba(237,136,99," + dusk * .24 + ")"; ctx.fillRect(0,y,WORLD.width,WORLD.height-y); }
+  if (night > 0) { ctx.fillStyle = "rgba(49,61,105," + night * .30 + ")"; ctx.fillRect(0,y,WORLD.width,WORLD.height-y); }
 }
 
 function drawScene() {
-  if (!ctx) return;
-  ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-  ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = themeValue >= 1.5 ? "#131e3d" : themeValue >= 0.5 ? "#694c8a" : "#59b6ea"; ctx.fillRect(0, 0, WORLD.width, WORLD.height);
-  const shake = particles.getShakeOffset();
-  const sx = Math.round(shake.x / 2) * 2;
-  const sy = Math.round(shake.y / 2) * 2;
-  ctx.save();
-  ctx.translate(sx, sy);
-  drawBackground();
-  if (state !== STATES.MENU && state !== STATES.READY) obstacles.draw(ctx);
-  drawGround();
-  player.draw(ctx, sceneTime, state === STATES.MENU || state === STATES.READY, state === STATES.GAME_OVER);
-  particles.draw(ctx);
-  if (particles.flash > 0) {
-    ctx.fillStyle = "rgba(255,248,224," + Math.min(0.55, particles.flash * 1.6).toFixed(2) + ")";
-    ctx.fillRect(0, 0, WORLD.width, WORLD.height);
-  }
-  ctx.restore();
+ if(!ctx)return;
+ ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);
+ ctx.fillStyle="#b9e7e8";ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.save();ctx.setTransform(pixelRatio*viewScale,0,0,pixelRatio*viewScale,pixelRatio*viewOffsetX,pixelRatio*viewOffsetY);
+ ctx.beginPath();ctx.rect(0,0,360,640);ctx.clip();
+ const shake=particles.getShakeOffset();ctx.translate(shake.x,shake.y);
+ drawBackground();if(state!==STATES.MENU&&state!==STATES.READY)obstacles.draw(ctx);
+ drawGround();player.draw(ctx,sceneTime,state===STATES.MENU||state===STATES.READY);particles.draw(ctx);
+ if(particles.flash>0){ctx.fillStyle="rgba(255,255,255,"+Math.min(.62,particles.flash*1.8)+")";ctx.fillRect(0,0,360,640);}ctx.restore();
 }
 function frame(now) {
   const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.05) : 0;
