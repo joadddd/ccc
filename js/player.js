@@ -1,5 +1,5 @@
-import { WORLD, clamp } from "./config.js";
-import { ACTIVE_ART_STYLE, drawBirdChimB } from "./artStyle.js?v=vn1";
+import { WORLD, clamp } from "./config.js?v=thanhhoa6";
+import { ACTIVE_ART_STYLE, drawBirdChimB } from "./artStyle.js?v=thanhhoa6";
 
 export class Player {
   constructor() {

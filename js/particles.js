@@ -1,4 +1,4 @@
-import { COLORS, randomBetween } from "./config.js";
+import { COLORS, randomBetween } from "./config.js?v=thanhhoa6";
 
 export class ParticleSystem {
   constructor() {

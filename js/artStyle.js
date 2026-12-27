@@ -1,4 +1,4 @@
-import { WORLD } from "./config.js";
+import { WORLD } from "./config.js?v=thanhhoa6";
 
 const TWO_PI = Math.PI * 2;
 
@@ -24,7 +24,7 @@ export const ART_STYLES = Object.freeze({
         starAlpha: 0
       }),
       sunset: Object.freeze({
-        skyTop: "#8462a3", skyMid: "#e38776", skyBottom: "#ffce96",
+        skyTop: "#8e6ca8", skyMid: "#e39887", skyBottom: "#f7cfa3",
         sun: "#ffe6a3", sunGlow: "rgba(255,196,118,0.42)", sunRadius: 21,
         cloudFill: "#ffe6d1", cloudShade: "#d6948c", cloudSwirl: "rgba(255,232,206,0.35)",
         mountainFar: "#9b6778", mountainHighlight: "#b67e85",
@@ -172,54 +172,546 @@ function drawCloudShape(ctx, x, y, scale, stage) {
   ctx.restore();
 }
 
-function drawTempleSilhouette(ctx, x, type, baseY, stage) {
-  ctx.save(); ctx.translate(x, baseY);
-  if (type === "onePillar") {
-    ctx.fillStyle = stage.templeColor;
-    ctx.fillRect(-3.5, -24, 7, 24);
-    ctx.fillRect(-14, -40, 28, 16);
-    if (stage.templeGlow !== "rgba(255,224,140,0)") {
-      ctx.fillStyle = stage.templeGlow; ctx.fillRect(-5, -35, 10, 8);
+export const PANORAMA_TILE_W = 1240;
+const PANORAMA_TILE_H = 232;
+let thCache = null;
+let thCacheDpr = 0;
+
+const PANORAMA_PALETTES = Object.freeze({
+  day: Object.freeze({
+    hillFar: "#a8dfc0",
+    hillMid: "#8ad1a4",
+    terraceLine: "rgba(240, 252, 232, 0.55)",
+    grassSlope: "#76c478",
+    wall: "#9aa68f",
+    wallTop: "#75bd6b",
+    gateStone: "#9aaeb8",
+    gateShade: "#7f94a0",
+    gateTop: "#b5c6cf",
+    gateCourse: "rgba(62, 82, 94, 0.25)",
+    archOuter: "#5e727e",
+    archInner: "#3d4e59",
+    water: "#7cc2d9",
+    waterHi: "rgba(255, 252, 232, 0.52)",
+    waterShore: "#9fd6b0",
+    mountain: "#7fb3a0",
+    mountainShade: "#669c8b",
+    pier: "#8c8982",
+    deck: "#6d6664",
+    truss: "#78706e",
+    trussWeb: "#5e5756",
+    sea: "#6cb0cf",
+    seaHi: "rgba(255, 252, 235, 0.42)",
+    truongLe: "#7c949c",
+    pedestal: "#93a3ab",
+    boulder: "#a4acb0",
+    boulderShade: "#858f96",
+    rim: "rgba(255, 252, 232, 0.48)",
+    lotusLeaf: "#5eb358",
+    lotusBud: "#f590a4",
+    lights: null,
+    flagPole: "#5c4028",
+    flagRed: "#d13434",
+    flagStar: "#ffe047", roof: "#c4573f", roofLight: "#e27b58", hall: "#8a4a35", pillar: "#b05a40", terrace: "#cfc6b8", terraceLight: "#e3dbcf", tree: "#6fbf72", treeShade: "#57a65c", gateWall: "#d8cfc2", gateDark: "#5e463a"
+  }),
+  sunset: Object.freeze({
+    hillFar: "#ab8ca3",
+    hillMid: "#947a91",
+    terraceLine: "rgba(245, 224, 212, 0.34)",
+    grassSlope: "#7a7878",
+    wall: "#8c7d78",
+    wallTop: "#78856d",
+    gateStone: "#988d9c",
+    gateShade: "#7a6f82",
+    gateTop: "#b3a5b0",
+    gateCourse: "rgba(64, 52, 72, 0.26)",
+    archOuter: "#5c5066",
+    archInner: "#3b3145",
+    water: "#d49a8e",
+    waterHi: "rgba(255, 226, 186, 0.45)",
+    waterShore: "#a37e7c",
+    mountain: "#86708a",
+    mountainShade: "#6d5973",
+    pier: "#807378",
+    deck: "#61545c",
+    truss: "#72656e",
+    trussWeb: "#574b54",
+    sea: "#b88a96",
+    seaHi: "rgba(255, 224, 184, 0.38)",
+    truongLe: "#6e687d",
+    pedestal: "#847b8c",
+    boulder: "#998f9c",
+    boulderShade: "#786e7d",
+    rim: "rgba(255, 224, 186, 0.45)",
+    lotusLeaf: "#5d7d59",
+    lotusBud: "#e88b98",
+    lights: "rgba(255, 222, 148, 0.72)",
+    flagPole: "#4a2c11",
+    flagRed: "#c43d3b",
+    flagStar: "#ffd966", roof: "#9e4c45", roofLight: "#bd6a5d", hall: "#6e3e3c", pillar: "#8c4a44", terrace: "#a8999e", terraceLight: "#bdaeb0", tree: "#6d7d68", treeShade: "#5a6957", gateWall: "#ab9ea2", gateDark: "#4e3a40"
+  }),
+  night: Object.freeze({
+    hillFar: "#253a5e",
+    hillMid: "#1e3252",
+    terraceLine: "rgba(170, 200, 240, 0.2)",
+    grassSlope: "#233c4f",
+    wall: "#2c3a54",
+    wallTop: "#2c4c57",
+    gateStone: "#3a4d6e",
+    gateShade: "#2a3a57",
+    gateTop: "#5c769e",
+    gateCourse: "rgba(14, 24, 42, 0.35)",
+    archOuter: "#1c2840",
+    archInner: "#10182b",
+    water: "#1e3259",
+    waterHi: "rgba(196, 220, 255, 0.34)",
+    waterShore: "#263f61",
+    mountain: "#283e63",
+    mountainShade: "#1c2e4d",
+    pier: "#344666",
+    deck: "#283754",
+    truss: "#4d648a",
+    trussWeb: "#324566",
+    sea: "#1b2e54",
+    seaHi: "rgba(196, 220, 255, 0.36)",
+    truongLe: "#243554",
+    pedestal: "#334769",
+    boulder: "#3f557a",
+    boulderShade: "#293a59",
+    rim: "rgba(204, 226, 255, 0.78)",
+    lotusLeaf: "#2a5248",
+    lotusBud: "#b8687c",
+    lights: "#ffd97a",
+    flagPole: "#6e7f9c",
+    flagRed: "#9e3b46",
+    flagStar: "#e6cf7e", roof: "#4f3446", roofLight: "#6b4a5e", hall: "#2e2a40", pillar: "#4a3446", terrace: "#3c4a66", terraceLight: "#4e5d7a", tree: "#25463f", treeShade: "#1c3832", gateWall: "#41506e", gateDark: "#141c2e"
+  })
+});
+
+function drawLotusCluster(k, x, y, pal) {
+  k.save();
+  k.lineJoin = "round";
+  k.lineCap = "round";
+  k.fillStyle = pal.lotusLeaf;
+  k.beginPath();
+  k.ellipse(x, y, 6.5, 2.2, -0.08, 0, TWO_PI);
+  k.ellipse(x + 9, y + 1, 5.5, 2.0, 0.1, 0, TWO_PI);
+  k.fill();
+  k.fillStyle = pal.lotusBud;
+  k.beginPath();
+  k.ellipse(x + 4.5, y - 2.6, 2.8, 3.8, 0, 0, TWO_PI);
+  k.fill();
+  k.restore();
+}
+
+function renderThanhHoaPanorama(k, w, h, pal, stageKey) {
+  // Base slope y helper: integer-cycle sinusoid guarantees seamless match at x = 0 and x = w
+  const farHillY = (x) => {
+    const a = (x / w) * TWO_PI;
+    return h - 84 - Math.sin(a * 2 + 0.3) * 16 - Math.cos(a * 3 + 0.6) * 10 - Math.sin(a) * 6;
+  };
+  const midHillY = (x) => {
+    const a = (x / w) * TWO_PI;
+    return h - 54 - Math.sin(a * 2 + 1.1) * 12 - Math.cos(a * 4) * 6;
+  };
+
+  // 1. Continuous far terraced hill silhouette (wraps seamlessly at 0 and w)
+  k.fillStyle = pal.hillFar;
+  k.beginPath();
+  k.moveTo(0, h);
+  for (let x = 0; x <= w; x += 10) k.lineTo(x, farHillY(x)); k.lineTo(w, farHillY(w));
+  k.lineTo(w, h);
+  k.closePath();
+  k.fill();
+
+  // Continuous mid hills (Pu Luong terraces -> Ham Rong bank -> Truong Le slope -> wrap)
+  k.fillStyle = pal.hillMid;
+  k.beginPath();
+  k.moveTo(0, h);
+  for (let x = 0; x <= w; x += 10) k.lineTo(x, midHillY(x)); k.lineTo(w, midHillY(w));
+  k.lineTo(w, h);
+  k.closePath();
+  k.fill();
+
+  // Soft Pu Luong terrace contours (repeated symmetrically across wrap seam x = 0 / w)
+  k.strokeStyle = pal.terraceLine;
+  k.lineWidth = 1.5;
+  for (const offsetX of [0, w]) {
+    for (let row = 0; row < 3; row++) {
+      k.beginPath();
+      for (let x = -110; x <= 340; x += 14) {
+        const px = x + offsetX;
+        const t = (x + 110) / 450;
+        const fade = Math.sin(Math.min(1, Math.max(0, t)) * Math.PI);
+        const y = h - 46 + row * 10 - Math.sin(((x + 40) / w) * TWO_PI * 2 + 1.1) * 10 * fade;
+        if (x === -110) k.moveTo(px, y);
+        else k.lineTo(px, y);
+      }
+      k.stroke();
     }
-    ctx.fillStyle = stage.templeRoof;
-    ctx.beginPath();
-    ctx.moveTo(-22, -39); ctx.quadraticCurveTo(0, -47, 22, -39);
-    ctx.quadraticCurveTo(25, -42, 27, -45); ctx.quadraticCurveTo(14, -45, 0, -56);
-    ctx.quadraticCurveTo(-14, -45, -27, -45); ctx.quadraticCurveTo(-25, -42, -22, -39);
-    ctx.closePath(); ctx.fill();
-  } else {
-    ctx.fillStyle = stage.templeColor; ctx.fillRect(-18, -32, 36, 32);
-    if (stage.templeGlow !== "rgba(255,224,140,0)") {
-      ctx.fillStyle = stage.templeGlow; ctx.beginPath(); ctx.arc(0, -21, 5.5, 0, TWO_PI); ctx.fill();
-    }
-    ctx.fillStyle = stage.templeRoof;
-    ctx.beginPath();
-    ctx.moveTo(-26, -31); ctx.quadraticCurveTo(0, -37, 26, -31);
-    ctx.quadraticCurveTo(18, -40, 0, -42); ctx.quadraticCurveTo(-18, -40, -26, -31);
-    ctx.closePath(); ctx.fill();
-    ctx.fillStyle = stage.templeColor; ctx.fillRect(-12, -52, 24, 12);
-    ctx.fillStyle = stage.templeRoof;
-    ctx.beginPath();
-    ctx.moveTo(-20, -51); ctx.quadraticCurveTo(0, -58, 20, -51);
-    ctx.quadraticCurveTo(12, -60, 0, -64); ctx.quadraticCurveTo(-12, -60, -20, -51);
-    ctx.closePath(); ctx.fill();
   }
+
+  // Song Ma river basin (x = 400..800), mostly framed by the two hills
+  k.fillStyle = pal.water;
+  k.beginPath();
+  k.moveTo(396, h);
+  k.lineTo(420, h - 26);
+  k.lineTo(780, h - 26);
+  k.lineTo(806, h);
+  k.closePath();
+  k.fill();
+  k.fillStyle = pal.waterHi;
+  k.fillRect(540, h - 20, 70, 2.5);
+  k.fillRect(636, h - 13, 64, 2);
+
+  // Seamless grassy bank: left (0..400) and Lam Kinh side (880..w) matching x = 0
+  k.fillStyle = pal.grassSlope;
+  k.beginPath();
+  k.moveTo(0, h);
+  k.lineTo(0, h - 20);
+  k.quadraticCurveTo(180, h - 28, 360, h - 22);
+  k.lineTo(404, h);
+  k.closePath();
+  k.fill();
+  k.beginPath();
+  k.moveTo(860, h);
+  k.quadraticCurveTo(890, h - 28, 960, h - 26);
+  k.quadraticCurveTo(1140, h - 26, w, h - 20);
+  k.lineTo(w, h);
+  k.closePath();
+  k.fill();
+
+  // ===== SEGMENT 1 (x = 180): CONG NAM THANH NHA HO =====
+  const hx = 176;
+  k.fillStyle = pal.wall;
+  k.fillRect(hx - 104, h - 24, 208, 24);
+  k.fillStyle = pal.wallTop;
+  k.fillRect(hx - 106, h - 27, 212, 5);
+  const baseHalf = 68, topHalf = 56, gateH = 68;
+  const gateTop = h - gateH;
+  k.fillStyle = pal.gateStone;
+  k.beginPath();
+  k.moveTo(hx - baseHalf, h);
+  k.lineTo(hx - topHalf, gateTop);
+  k.lineTo(hx + topHalf, gateTop);
+  k.lineTo(hx + baseHalf, h);
+  k.closePath();
+  k.fill();
+  k.fillStyle = pal.gateShade;
+  k.beginPath();
+  k.moveTo(hx + 10, h);
+  k.lineTo(hx + 8, gateTop);
+  k.lineTo(hx + topHalf, gateTop);
+  k.lineTo(hx + baseHalf, h);
+  k.closePath();
+  k.fill();
+  k.strokeStyle = pal.gateCourse;
+  k.lineWidth = 1;
+  for (let sy = gateTop + 14; sy < h - 6; sy += 13) {
+    const t = (sy - gateTop) / gateH;
+    const hw = topHalf + (baseHalf - topHalf) * t;
+    k.beginPath();
+    k.moveTo(hx - hw + 2, sy);
+    k.lineTo(hx + hw - 2, sy);
+    k.stroke();
+  }
+  k.fillStyle = pal.gateTop;
+  k.fillRect(hx - topHalf - 2, gateTop, topHalf * 2 + 4, 5);
+  if (stageKey === "night") {
+    k.strokeStyle = pal.rim;
+    k.lineWidth = 1.6;
+    k.beginPath();
+    k.moveTo(hx - topHalf - 1, gateTop + 0.5);
+    k.lineTo(hx + topHalf + 1, gateTop + 0.5);
+    k.stroke();
+  }
+  const drawStoneArch = (ax, aw, ah) => {
+    const r = aw / 2;
+    k.fillStyle = pal.archOuter;
+    k.beginPath();
+    k.moveTo(ax - r, h);
+    k.lineTo(ax - r, h - ah + r);
+    k.arc(ax, h - ah + r, r, Math.PI, 0);
+    k.lineTo(ax + r, h);
+    k.closePath();
+    k.fill();
+    k.fillStyle = pal.archInner;
+    k.beginPath();
+    k.moveTo(ax - r + 4, h);
+    k.lineTo(ax - r + 4, h - ah + r + 2);
+    k.arc(ax, h - ah + r + 2, r - 4, Math.PI, 0);
+    k.lineTo(ax + r - 4, h);
+    k.closePath();
+    k.fill();
+  };
+  drawStoneArch(hx, 26, 42);
+  drawStoneArch(hx - 36, 18, 32);
+  drawStoneArch(hx + 36, 18, 32);
+
+  // ===== SEGMENT 2: CAU HAM RONG (drawn FIRST, so both hills cover its ends) =====
+  const deckY = h - 34;
+  const bx = 512;
+  const spanW = 106;     // 2 main truss spans: 512..618..724
+  const trussH = 28;
+  k.fillStyle = pal.pier;
+  for (const px of [bx + spanW, bx + spanW * 2 - 4]) {
+    k.beginPath();
+    k.moveTo(px - 6, deckY);
+    k.lineTo(px + 6, deckY);
+    k.lineTo(px + 9, h);
+    k.lineTo(px - 9, h);
+    k.closePath();
+    k.fill();
+  }
+  // Continuous deck running deep into both hills (ends hidden behind hills)
+  k.fillStyle = pal.deck;
+  k.fillRect(470, deckY - 4, 300, 6.5);
+  k.strokeStyle = pal.truss;
+  k.lineWidth = 2.4;
+  for (let sIdx = 0; sIdx < 2; sIdx++) {
+    const sx = bx + sIdx * spanW;
+    const topL = sx + 14;
+    const topR = sx + spanW - 14;
+    const topY = deckY - 4 - trussH;
+    const botY = deckY - 4;
+    k.strokeStyle = pal.truss;
+    k.lineWidth = 2.4;
+    k.beginPath();
+    k.moveTo(sx + 1, botY);
+    k.lineTo(topL, topY);
+    k.lineTo(topR, topY);
+    k.lineTo(sx + spanW - 1, botY);
+    k.stroke();
+    const steps = 4;
+    const dxBot = (spanW - 2) / steps;
+    const dxTop = (topR - topL) / (steps - 1);
+    k.strokeStyle = pal.trussWeb;
+    k.lineWidth = 1.6;
+    k.beginPath();
+    for (let i = 0; i < steps; i++) {
+      const xB1 = sx + 1 + i * dxBot;
+      const xB2 = xB1 + dxBot;
+      const xT = topL + Math.min(steps - 2, i) * dxTop;
+      k.moveTo(xB1, botY);
+      k.lineTo(xT, topY);
+      k.lineTo(xB2, botY);
+    }
+    k.stroke();
+    if (stageKey === "night") {
+      k.strokeStyle = pal.rim;
+      k.lineWidth = 1.4;
+      k.beginPath();
+      k.moveTo(topL, topY - 0.5);
+      k.lineTo(topR, topY - 0.5);
+      k.stroke();
+    }
+  }
+
+  // Left foreground: Nui Ham Rong (covers left bridge end); exact apex y = 114
+  const mx = 440;
+  const mtnApexY = h - 118;
+  const mtnCtrlY = mtnApexY * 2 - h;
+  k.fillStyle = pal.mountain;
+  k.beginPath();
+  k.moveTo(338, h);
+  k.quadraticCurveTo(mx, mtnCtrlY, 542, h);
+  k.closePath();
+  k.fill();
+  k.save();
+  k.clip();
+  k.fillStyle = pal.mountainShade;
+  k.fillRect(mx, mtnApexY - 4, 110, h - mtnApexY + 8);
+  k.restore();
+  if (stageKey === "night") {
+    k.strokeStyle = pal.rim;
+    k.lineWidth = 1.5;
+    k.beginPath();
+    k.moveTo(mx - 44, mtnApexY + 22);
+    k.quadraticCurveTo(mx, mtnApexY - 2, mx + 36, mtnApexY + 16);
+    k.stroke();
+  }
+  k.strokeStyle = pal.flagPole;
+  k.lineWidth = 1.8;
+  k.beginPath();
+  k.moveTo(mx, mtnApexY + 2);
+  k.lineTo(mx, mtnApexY - 20);
+  k.stroke();
+
+  // Right foreground hill (covers right bridge end)
+  const rx = 800;
+  k.fillStyle = pal.mountain;
+  k.beginPath();
+  k.moveTo(704, h);
+  k.quadraticCurveTo(rx, 60, 896, h);
+  k.closePath();
+  k.fill();
+  k.save();
+  k.clip();
+  k.fillStyle = pal.mountainShade;
+  k.fillRect(rx, 100, 100, h - 100);
+  k.restore();
+  if (stageKey === "night") {
+    k.strokeStyle = pal.rim;
+    k.lineWidth = 1.4;
+    k.beginPath();
+    k.moveTo(rx - 40, 160);
+    k.quadraticCurveTo(rx, 140, rx + 30, 156);
+    k.stroke();
+  }
+
+  // Lotus clusters near the river shore
+  drawLotusCluster(k, 556, h - 16, pal);
+  drawLotusCluster(k, 664, h - 15, pal);
+
+  // ===== SEGMENT 3: KHU DI TICH LAM KINH (Chinh dien behind, Cong Tam Quan in front-left) =====
+  const drawRedRoof = (cx, ry, rw, rh) => {
+    k.fillStyle = pal.roof;
+    k.beginPath();
+    k.moveTo(cx - rw / 2 - 10, ry - 4);
+    k.quadraticCurveTo(cx - rw / 4, ry + 2, cx - rw / 2 + 8, ry - rh);
+    k.lineTo(cx + rw / 2 - 8, ry - rh);
+    k.quadraticCurveTo(cx + rw / 4, ry + 2, cx + rw / 2 + 10, ry - 4);
+    k.quadraticCurveTo(cx, ry + 4, cx - rw / 2 - 10, ry - 4);
+    k.closePath();
+    k.fill();
+    k.fillStyle = pal.roofLight;
+    k.fillRect(cx - rw / 2 + 8, ry - rh - 2, rw - 16, 3);
+  };
+  const drawTree = (cx, cy, r) => {
+    k.fillStyle = pal.tree;
+    k.beginPath();
+    k.arc(cx, cy, r, 0, TWO_PI);
+    k.arc(cx + r * 0.7, cy + r * 0.25, r * 0.75, 0, TWO_PI);
+    k.fill();
+    k.fillStyle = pal.treeShade;
+    k.beginPath();
+    k.arc(cx + r * 0.75, cy + r * 0.4, r * 0.5, 0, TWO_PI);
+    k.fill();
+  };
+
+  // Chinh dien Lam Kinh (x = 1050)
+  const lx = 1152;
+  drawTree(lx - 60, h - 30, 17);
+  drawTree(lx + 50, h - 30, 17);
+  k.fillStyle = pal.terrace;
+  k.fillRect(lx - 54, h - 18, 108, 18);
+  k.fillStyle = pal.terraceLight;
+  for (let st = 0; st < 4; st++) {
+    k.fillRect(lx - 18 + st * 2, h - 5 - st * 3.5, 36 - st * 4, 3.5);
+  }
+  k.fillStyle = pal.hall;
+  k.fillRect(lx - 44, h - 44, 88, 26);
+  k.fillStyle = pal.pillar;
+  for (const px of [-40, -23, -8, 8, 23, 40]) {
+    k.fillRect(lx + px - 2.5, h - 44, 5, 26);
+  }
+  drawRedRoof(lx, h - 43, 98, 14);
+  drawRedRoof(lx, h - 56, 66, 12);
+  for (const fx of [lx - 56, lx + 56]) {
+    k.fillStyle = pal.terrace;
+    k.fillRect(fx - 1, h - 42, 2, 24);
+    k.fillStyle = pal.flagRed;
+    k.fillRect(fx + 1, h - 41, 9, 7);
+    k.fillStyle = pal.flagStar;
+    k.fillRect(fx + 3.5, h - 38.5, 4, 2.5);
+  }
+
+  // Cong Tam Quan (x = 925): 3-arch gate + curved roofs + low side walls
+  const tq = 968;
+  k.fillStyle = pal.gateWall;
+  k.fillRect(tq - 58, h - 20, 116, 20);
+  k.fillStyle = pal.roof;
+  k.fillRect(tq - 59, h - 22, 118, 3);
+  k.fillStyle = pal.gateWall;
+  k.fillRect(tq - 42, h - 42, 84, 42);
+  const drawGateArch = (ax, aw, ah) => {
+    const r = aw / 2;
+    k.fillStyle = pal.gateDark;
+    k.beginPath();
+    k.moveTo(ax - r, h);
+    k.lineTo(ax - r, h - ah + r);
+    k.arc(ax, h - ah + r, r, Math.PI, 0);
+    k.lineTo(ax + r, h);
+    k.closePath();
+    k.fill();
+  };
+  drawGateArch(tq, 20, 30);
+  drawGateArch(tq - 26, 13, 22);
+  drawGateArch(tq + 26, 13, 22);
+  drawRedRoof(tq, h - 41, 54, 12);
+  drawRedRoof(tq - 27, h - 36, 24, 7);
+  drawRedRoof(tq + 27, h - 36, 24, 7);
+  if (stageKey === "night") {
+    k.strokeStyle = pal.rim;
+    k.lineWidth = 1.3;
+    k.beginPath();
+    k.moveTo(lx - 25, h - 70);
+    k.lineTo(lx + 25, h - 70);
+    k.moveTo(tq - 19, h - 55);
+    k.lineTo(tq + 19, h - 55);
+    k.stroke();
+  }
+
+  // Sparse warm lights on sunset/night
+  if (pal.lights) {
+    k.fillStyle = pal.lights;
+    for (const [lxx, lyy] of [[372, h - 34], [lx - 34, h - 32], [lx + 34, h - 32], [tq, h - 46]]) {
+      k.beginPath();
+      k.arc(lxx, lyy, 1.8, 0, TWO_PI);
+      k.fill();
+    }
+  }
+}
+function getThanhHoaCache() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (thCache && thCacheDpr === dpr) return thCache;
+  thCacheDpr = dpr;
+  thCache = {};
+  for (const key of ["day", "sunset", "night"]) {
+    const sp = makeHiDpiCanvas(PANORAMA_TILE_W, PANORAMA_TILE_H, dpr);
+    renderThanhHoaPanorama(sp.ctx, PANORAMA_TILE_W, PANORAMA_TILE_H, PANORAMA_PALETTES[key], key);
+    thCache[key] = sp;
+  }
+  return thCache;
+}
+
+function drawHamRongFlag(ctx, x, y, time, pal) {
+  const wave = Math.sin(time * 4.2) * 1.5;
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.fillStyle = pal.flagRed;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.quadraticCurveTo(x + 7, y - 1 + wave, x + 13, y + 1 - wave * 0.4);
+  ctx.lineTo(x + 13, y + 8 - wave * 0.4);
+  ctx.quadraticCurveTo(x + 7, y + 7 + wave, x, y + 7);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = pal.flagStar;
+  ctx.beginPath();
+  ctx.arc(x + 6.5, y + 3.8 + wave * 0.35, 1.8, 0, TWO_PI);
+  ctx.fill();
   ctx.restore();
 }
 
-function drawStageSkyAndHorizon(ctx, scenery, time, stage, style, stageKey, alpha) {
+function drawStageSkyAndHorizon(ctx, scenery, time, stage, style, stageKey, alpha, panoramaScroll) {
   if (alpha <= 0.005) return;
-  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.save();
+  ctx.globalAlpha = alpha;
   ctx.fillStyle = getCachedSkyGradient(ctx, style, stageKey);
   ctx.fillRect(0, 0, WORLD.width, WORLD.groundY);
 
-  const sunX = 286, sunY = stageKey === "night" ? 90 : 128;
+  // Soft sun/moon in upper 2/3 sky
+  const sunX = 286;
+  const sunY = stageKey === "night" ? 86 : 118;
   ctx.fillStyle = stage.sunGlow;
-  ctx.beginPath(); ctx.arc(sunX, sunY, stage.sunRadius * 2.2, 0, TWO_PI); ctx.fill();
-  ctx.beginPath(); ctx.arc(sunX, sunY, stage.sunRadius * 1.45, 0, TWO_PI); ctx.fill();
+  ctx.beginPath(); ctx.arc(sunX, sunY, stage.sunRadius * 2.1, 0, TWO_PI); ctx.fill();
   ctx.fillStyle = stage.sun;
   ctx.beginPath(); ctx.arc(sunX, sunY, stage.sunRadius, 0, TWO_PI); ctx.fill();
 
+  // Subtle twinkling stars on night sky
   if (stage.starAlpha > 0) {
     for (const st of scenery.stars) {
       const tw = 0.45 + 0.55 * Math.sin(time * 2.1 + st.phase);
@@ -228,6 +720,7 @@ function drawStageSkyAndHorizon(ctx, scenery, time, stage, style, stageKey, alph
     }
   }
 
+  // Open airy clouds in upper 2/3
   for (const cl of scenery.cloudsFar) {
     drawCloudShape(ctx, ((cl.x - time * cl.speed + 560) % 480) - 60, cl.y, cl.scale, stage);
   }
@@ -235,88 +728,40 @@ function drawStageSkyAndHorizon(ctx, scenery, time, stage, style, stageKey, alph
     drawCloudShape(ctx, ((cl.x - time * cl.speed + 600) % 500) - 70, cl.y, cl.scale, stage);
   }
 
-  const farShift = (time * 9) % scenery.mountainSpan;
-  const farBaseY = WORLD.groundY - 46;
-  for (let rep = -1; rep <= 1; rep++) {
-    const offset = rep * scenery.mountainSpan - farShift;
-    for (const m of scenery.mountains) {
-      const mx = m.x + offset;
-      if (mx + m.w < -10 || mx > WORLD.width + 10) continue;
-      ctx.fillStyle = stage.mountainFar;
-      ctx.beginPath();
-      ctx.moveTo(mx, WORLD.groundY); ctx.lineTo(mx, farBaseY);
-      ctx.quadraticCurveTo(mx + m.w * m.peak * 0.65, farBaseY - m.h * 0.96, mx + m.w * m.peak, farBaseY - m.h);
-      ctx.quadraticCurveTo(mx + m.w * (m.peak + (1 - m.peak) * 0.42), farBaseY - m.h * 0.9, mx + m.w, farBaseY);
-      ctx.lineTo(mx + m.w, WORLD.groundY); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = stage.mountainHighlight;
-      ctx.beginPath();
-      ctx.moveTo(mx + m.w * 0.14, farBaseY);
-      ctx.quadraticCurveTo(mx + m.w * m.peak * 0.72, farBaseY - m.h * 0.9, mx + m.w * m.peak, farBaseY - m.h);
-      ctx.lineTo(mx + m.w * (m.peak + 0.08), farBaseY); ctx.closePath(); ctx.fill();
-    }
-    for (const tp of scenery.temples) {
-      const tx = tp.x + offset;
-      if (tx < -40 || tx > WORLD.width + 40) continue;
-      drawTempleSilhouette(ctx, tx, tp.type, farBaseY + 2, stage);
+  // Continuous 1140px seamless Thanh Hoa panorama (always 2 tiled copies; drawX in (-tileW, 0])
+  const layer = getThanhHoaCache()[stageKey];
+  const pal = PANORAMA_PALETTES[stageKey];
+  const norm = ((panoramaScroll % PANORAMA_TILE_W) + PANORAMA_TILE_W) % PANORAMA_TILE_W;
+  const baseDrawX = norm === 0 ? 0 : -norm;
+  const ly = WORLD.groundY - layer.h + 4;
+  for (const ox of [baseDrawX, baseDrawX + PANORAMA_TILE_W]) {
+    if (ox + layer.w < -2 || ox > WORLD.width + 2) continue;
+    ctx.drawImage(layer.canvas, ox, ly, layer.w + 0.5, layer.h);
+    const flagX = ox + 440;
+    if (flagX > -24 && flagX < WORLD.width + 24) {
+      drawHamRongFlag(ctx, flagX, ly + (PANORAMA_TILE_H - 118 - 20), time, pal);
     }
   }
 
-  const nearShift = (time * 22) % scenery.houseSpan;
-  const nearBaseY = WORLD.groundY;
-  const isLit = stageKey !== "day";
-  for (let rep = -1; rep <= 1; rep++) {
-    const offset = rep * scenery.houseSpan - nearShift;
-    for (const h of scenery.houses) {
-      const hx = h.x + offset;
-      if (hx + h.w < -16 || hx > WORLD.width + 16) continue;
-      const topY = nearBaseY - h.h;
-      ctx.fillStyle = stage.houseWalls[h.wall % stage.houseWalls.length];
-      ctx.fillRect(hx, topY, h.w, h.h);
-      ctx.fillStyle = stage.roofTile;
-      ctx.beginPath();
-      ctx.moveTo(hx - 4, topY + 2);
-      ctx.quadraticCurveTo(hx + h.w / 2, topY - 12, hx + h.w + 4, topY + 2);
-      ctx.lineTo(hx + h.w + 2, topY + 8); ctx.lineTo(hx - 2, topY + 8);
-      ctx.closePath(); ctx.fill();
-      ctx.fillStyle = stage.roofDark;
-      ctx.fillRect(hx - 2, topY + 6, h.w + 4, 2.5);
-      ctx.fillStyle = isLit ? stage.windowLit : stage.windowDim;
-      for (let wi = 0; wi < h.windows; wi++) {
-        const wy = topY + 14 + wi * 15;
-        if (wy + 8 > nearBaseY - 4) break;
-        const wx = hx + h.w / 2 - 8;
-        ctx.fillRect(wx, wy, 6, 7); ctx.fillRect(wx + 10, wy, 6, 7);
-      }
-      if (h.hasLantern) {
-        const lx = hx + h.w - 6, ly = topY + 15;
-        if (stage.lanternGlowAlpha > 0) {
-          ctx.fillStyle = "rgba(255,206,112," + (stage.lanternGlowAlpha * 0.35).toFixed(2) + ")";
-          ctx.beginPath(); ctx.arc(lx, ly, 10, 0, TWO_PI); ctx.fill();
-        }
-        ctx.strokeStyle = stage.roofDark; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(lx, topY + 7); ctx.lineTo(lx, ly - 3); ctx.stroke();
-        ctx.fillStyle = stage.lanternBody;
-        ctx.beginPath(); ctx.ellipse(lx, ly, 3.6, 4.2, 0, 0, TWO_PI); ctx.fill();
-        ctx.fillStyle = stage.lanternTrim;
-        ctx.fillRect(lx - 2, ly - 4.4, 4, 1.3); ctx.fillRect(lx - 1.8, ly + 3.4, 3.6, 1.2);
-      }
-    }
-  }
   ctx.restore();
 }
 
-export function drawVietnamBackground(ctx, scenery, time, themeValue, style = ACTIVE_ART_STYLE) {
-  const sunsetAlpha = Math.max(0, Math.min(1, themeValue));
-  const nightAlpha = Math.max(0, Math.min(1, themeValue - 1));
-  drawStageSkyAndHorizon(ctx, scenery, time, style.stages.day, style, "day", 1);
-  if (sunsetAlpha > 0.005 && nightAlpha < 0.995) {
-    drawStageSkyAndHorizon(ctx, scenery, time, style.stages.sunset, style, "sunset", sunsetAlpha);
+export function drawVietnamBackground(ctx, scenery, time, themeValue, panoramaScroll = 0, style = ACTIVE_ART_STYLE) {
+  if (themeValue <= 0.005) {
+    drawStageSkyAndHorizon(ctx, scenery, time, style.stages.day, style, "day", 1, panoramaScroll);
+  } else if (themeValue < 1) {
+    drawStageSkyAndHorizon(ctx, scenery, time, style.stages.day, style, "day", 1, panoramaScroll);
+    drawStageSkyAndHorizon(ctx, scenery, time, style.stages.sunset, style, "sunset", themeValue, panoramaScroll);
+  } else if (themeValue <= 1.005) {
+    drawStageSkyAndHorizon(ctx, scenery, time, style.stages.sunset, style, "sunset", 1, panoramaScroll);
+  } else if (themeValue < 1.995) {
+    drawStageSkyAndHorizon(ctx, scenery, time, style.stages.sunset, style, "sunset", 1, panoramaScroll);
+    drawStageSkyAndHorizon(ctx, scenery, time, style.stages.night, style, "night", themeValue - 1, panoramaScroll);
+  } else {
+    drawStageSkyAndHorizon(ctx, scenery, time, style.stages.night, style, "night", 1, panoramaScroll);
   }
-  if (nightAlpha > 0.005) {
-    drawStageSkyAndHorizon(ctx, scenery, time, style.stages.night, style, "night", nightAlpha);
-  }
+  ctx.globalAlpha = 1;
 }
-
 function drawGroundStage(ctx, scenery, time, stage, alpha) {
   if (alpha <= 0.005) return;
   const y = WORLD.groundY, h = WORLD.height - y, shift = (time * 52) % 28;
@@ -353,15 +798,20 @@ function drawGroundStage(ctx, scenery, time, stage, alpha) {
 }
 
 export function drawVietnamGround(ctx, scenery, time, themeValue, style = ACTIVE_ART_STYLE) {
-  const sunsetAlpha = Math.max(0, Math.min(1, themeValue));
-  const nightAlpha = Math.max(0, Math.min(1, themeValue - 1));
-  drawGroundStage(ctx, scenery, time, style.stages.day, 1);
-  if (sunsetAlpha > 0.005 && nightAlpha < 0.995) {
-    drawGroundStage(ctx, scenery, time, style.stages.sunset, sunsetAlpha);
+  if (themeValue <= 0.005) {
+    drawGroundStage(ctx, scenery, time, style.stages.day, 1);
+  } else if (themeValue < 1) {
+    drawGroundStage(ctx, scenery, time, style.stages.day, 1);
+    drawGroundStage(ctx, scenery, time, style.stages.sunset, themeValue);
+  } else if (themeValue <= 1.005) {
+    drawGroundStage(ctx, scenery, time, style.stages.sunset, 1);
+  } else if (themeValue < 1.995) {
+    drawGroundStage(ctx, scenery, time, style.stages.sunset, 1);
+    drawGroundStage(ctx, scenery, time, style.stages.night, themeValue - 1);
+  } else {
+    drawGroundStage(ctx, scenery, time, style.stages.night, 1);
   }
-  if (nightAlpha > 0.005) {
-    drawGroundStage(ctx, scenery, time, style.stages.night, nightAlpha);
-  }
+  ctx.globalAlpha = 1;
 }
 
 function drawDizzyStars(ctx, time, outlineCol, yOffset = -19) {
@@ -431,61 +881,264 @@ export function drawBirdChimB(ctx, state, style = ACTIVE_ART_STYLE) {
   ctx.restore();
 }
 
-function drawBambooLeaf(ctx, x, y, side, color, lineCol) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(side, 1);
-  ctx.fillStyle = color; ctx.strokeStyle = lineCol; ctx.lineWidth = 1.3;
-  ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(9, -7, 13, 1);
-  ctx.quadraticCurveTo(7, 5, 0, 1); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.restore();
+const BAMBOO_SINGLE_PALETTE = Object.freeze({
+  static: Object.freeze({
+    outline: "#4a2c11", body: "#5fc956", light: "#a3f27e", shade: "#389138",
+    ridge: "#f0fabc", collar: "#52b84a", collarLight: "#abf58a", hollow: "#1e471d",
+    leaf: "#65cf55", arrow: "#fff8dc"
+  }),
+  wave: Object.freeze({
+    outline: "#3e240d", body: "#b53a2a", light: "#e0604c", shade: "#87251a",
+    ridge: "#ffe4ad", collar: "#ebb24d", collarLight: "#ffeba8", hollow: "#38110c",
+    leaf: "#b84432", arrow: "#fff8dc"
+  })
+});
+
+let bambooCache = null;
+let bambooCacheDpr = 0;
+
+function makeHiDpiCanvas(w, h, dpr) {
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w * dpr));
+  c.height = Math.max(1, Math.round(h * dpr));
+  const k = c.getContext("2d");
+  k.setTransform(dpr, 0, 0, dpr, 0, 0);
+  k.lineJoin = "round";
+  k.lineCap = "round";
+  return { canvas: c, ctx: k, w, h };
 }
 
-function drawWaveArrows(ctx, cx, cy, dir, arrowCol, lineCol) {
-  const upActive = dir <= 0;
-  const drawTri = (ty, flip, active) => {
-    ctx.save(); ctx.translate(cx, ty); ctx.scale(1, flip); ctx.globalAlpha = active ? 1 : 0.35;
-    ctx.fillStyle = arrowCol; ctx.strokeStyle = lineCol; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(0, -4.5); ctx.lineTo(5, 2.5); ctx.lineTo(-5, 2.5);
-    ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+function buildBambooLeafSprite(pal, flipX, dpr) {
+  const sp = makeHiDpiCanvas(18, 13, dpr);
+  const k = sp.ctx;
+  k.save();
+  if (flipX) {
+    k.translate(18, 0);
+    k.scale(-1, 1);
+  }
+  k.fillStyle = pal.leaf;
+  k.strokeStyle = pal.outline;
+  k.lineWidth = 1.6;
+  k.beginPath();
+  k.moveTo(2, 7);
+  k.quadraticCurveTo(10, 1, 16, 6.5);
+  k.quadraticCurveTo(10, 11.5, 2, 7);
+  k.closePath();
+  k.fill();
+  k.stroke();
+  k.strokeStyle = pal.light;
+  k.lineWidth = 1.1;
+  k.beginPath();
+  k.moveTo(4, 6.8);
+  k.quadraticCurveTo(9, 5.4, 13, 6.5);
+  k.stroke();
+  k.restore();
+  return sp;
+}
+
+function buildBambooPack(pal, dpr) {
+  const width = WORLD.pipeWidth; // 58px exact hitbox width
+  const segH = 40;               // 36-46px natural bamboo segment height
+  const padX = 3;                // allows <= 2px node bulge + stroke without clipping
+  const sprW = width + padX * 2; // 64px
+
+  // 1. Waisted bamboo segment (+1px overlap height prevents hairline seams)
+  const seg = makeHiDpiCanvas(sprW, segH + 1, dpr);
+  const sk = seg.ctx;
+  const leftX = padX;
+  const rightX = padX + width;
+  const midY = segH / 2;
+
+  sk.beginPath();
+  sk.moveTo(leftX + 1.5, 0);
+  sk.quadraticCurveTo(leftX + 4.4, midY, leftX + 1.5, segH + 1);
+  sk.lineTo(rightX - 1.5, segH + 1);
+  sk.quadraticCurveTo(rightX - 4.4, midY, rightX - 1.5, 0);
+  sk.closePath();
+  sk.fillStyle = pal.body;
+  sk.fill();
+
+  sk.save();
+  sk.clip();
+  sk.fillStyle = pal.light;
+  sk.fillRect(leftX + 5.5, -1, 12, segH + 3);
+  sk.fillStyle = pal.ridge;
+  sk.globalAlpha = 0.48;
+  sk.fillRect(leftX + 8.5, -1, 3, segH + 3);
+  sk.globalAlpha = 1;
+  sk.fillStyle = pal.shade;
+  sk.fillRect(rightX - 15, -1, 15, segH + 3);
+  sk.restore();
+
+  // Smooth side outlines (no horizontal seam lines)
+  sk.strokeStyle = pal.outline;
+  sk.lineWidth = 2;
+  sk.beginPath();
+  sk.moveTo(leftX + 1.5, 0);
+  sk.quadraticCurveTo(leftX + 4.4, midY, leftX + 1.5, segH + 0.5);
+  sk.moveTo(rightX - 1.5, 0);
+  sk.quadraticCurveTo(rightX - 4.4, midY, rightX - 1.5, segH + 0.5);
+  sk.stroke();
+
+  // Gentle rounded bulging node ring (max +2px beyond 58px)
+  roundedRectPath(sk, leftX - 1.5, 0.5, width + 3, 6.5, 3.25);
+  sk.fillStyle = pal.ridge;
+  sk.fill();
+  sk.strokeStyle = pal.outline;
+  sk.lineWidth = 1.6;
+  sk.stroke();
+
+  // 2. Rounded bamboo mouth caps aligned EXACTLY flush with gapTop / gapBottom (zero intrusion into gap!)
+  const capH = 18;
+  const buildCap = (isUpper) => {
+    const cap = makeHiDpiCanvas(sprW, capH, dpr);
+    const ck = cap.ctx;
+    // Upper cap bottom outer stroke (lipY+lipH+1) == capH; lower cap top outer stroke (lipY-1) == 0
+    const lipY = isUpper ? 0 : 1;
+    const lipH = capH - 1;
+
+    roundedRectPath(ck, leftX - 1.2, lipY, width + 2.4, lipH, 7);
+    ck.fillStyle = pal.collar;
+    ck.fill();
+
+    ck.save();
+    ck.clip();
+    ck.fillStyle = pal.collarLight;
+    ck.fillRect(leftX + 5, lipY, 12, lipH);
+    ck.fillStyle = pal.shade;
+    ck.globalAlpha = 0.45;
+    ck.fillRect(rightX - 14, lipY, 14, lipH);
+    ck.globalAlpha = 1;
+    // Soft dark hollow interior facing the gap
+    const hollowY = isUpper ? capH - 5.5 : 1.5;
+    roundedRectPath(ck, leftX + 7, hollowY, width - 14, 4.2, 2.1);
+    ck.fillStyle = pal.hollow;
+    ck.fill();
+    ck.restore();
+
+    roundedRectPath(ck, leftX - 1.2, lipY, width + 2.4, lipH, 7);
+    ck.strokeStyle = pal.outline;
+    ck.lineWidth = 2;
+    ck.stroke();
+
+    // Thin cream highlight ridge along joint
+    ck.strokeStyle = pal.ridge;
+    ck.lineWidth = 1.4;
+    const ridgeY = isUpper ? 3.2 : capH - 3.2;
+    ck.beginPath();
+    ck.moveTo(leftX + 6, ridgeY);
+    ck.lineTo(rightX - 8, ridgeY);
+    ck.stroke();
+
+    return cap;
   };
-  drawTri(cy - 3.6, 1, upActive); drawTri(cy + 3.6, -1, !upActive);
+
+  return {
+    seg,
+    capUp: buildCap(true),
+    capDown: buildCap(false),
+    leafR: buildBambooLeafSprite(pal, false, dpr),
+    leafL: buildBambooLeafSprite(pal, true, dpr),
+    segH,
+    capH,
+    padX
+  };
 }
 
-export function drawBambooPipeTre2(ctx, x, mouthY, endY, width, options = {}, style = ACTIVE_ART_STYLE) {
-  const { isWave = false, isUpper = false, dir = 0 } = options;
-  const spec = style.pipes, pal = isWave ? spec.wave : spec.static;
-  const top = Math.min(mouthY, endY), h = Math.abs(endY - mouthY);
-  if (h < 10) return;
-  const bodyX = x + 3, bodyW = width - 6;
+function getBambooCache() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (bambooCache && bambooCacheDpr === dpr) return bambooCache;
+  bambooCacheDpr = dpr;
+  bambooCache = {
+    static: buildBambooPack(BAMBOO_SINGLE_PALETTE.static, dpr),
+    wave: buildBambooPack(BAMBOO_SINGLE_PALETTE.wave, dpr)
+  };
+  return bambooCache;
+}
+
+function drawSmoothWaveArrow(ctx, cx, cy, dir, pal) {
+  const movingUp = dir <= 0;
+  const flip = movingUp ? 1 : -1;
   ctx.save();
-  ctx.beginPath(); ctx.rect(0, 0, WORLD.width, WORLD.groundY); ctx.clip();
-  roundedRectPath(ctx, bodyX, top, bodyW, h, 3);
-  ctx.fillStyle = pal.body; ctx.fill();
-  ctx.save(); ctx.clip();
-  ctx.fillStyle = pal.light; ctx.fillRect(bodyX + 5, top, 11, h);
-  ctx.fillStyle = pal.shade; ctx.fillRect(bodyX + bodyW - 13, top, 13, h);
-  for (let dist = spec.segment; dist < h - 8; dist += spec.segment) {
-    const jy = isUpper ? mouthY - dist : mouthY + dist;
-    ctx.fillStyle = pal.node;
-    roundedRectPath(ctx, bodyX - 2, jy - spec.nodeThick / 2, bodyW + 4, spec.nodeThick, 3);
-    ctx.fill(); ctx.strokeStyle = pal.line; ctx.lineWidth = spec.lineWidth * 0.75; ctx.stroke();
-  }
+  ctx.translate(cx, cy);
+  ctx.scale(1, flip);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.fillStyle = pal.arrow;
+  ctx.strokeStyle = pal.outline;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, -4.5);
+  ctx.lineTo(5.5, 3.2);
+  ctx.lineTo(0, 1.4);
+  ctx.lineTo(-5.5, 3.2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
   ctx.restore();
-  roundedRectPath(ctx, bodyX, top, bodyW, h, 3);
-  ctx.strokeStyle = pal.line; ctx.lineWidth = spec.lineWidth; ctx.stroke();
-  const leafY = isUpper ? mouthY - 24 : mouthY + 24;
-  if (Math.abs(leafY - endY) > 10) {
-    drawBambooLeaf(ctx, bodyX + bodyW, leafY, 1, pal.leaf, pal.leafLine);
-    drawBambooLeaf(ctx, bodyX, leafY + (isUpper ? -6 : 6), -1, pal.leaf, pal.leafLine);
+}
+
+export function drawBambooPipeTre2(ctx, x, mouthY, endY, width, options = {}) {
+  const { isWave = false, isUpper = false, dir = 0, nightAlpha = 0 } = options;
+  const h = Math.abs(endY - mouthY);
+  if (h < 10) return;
+
+  const pack = getBambooCache()[isWave ? "wave" : "static"];
+  const pal = BAMBOO_SINGLE_PALETTE[isWave ? "wave" : "static"];
+  const drawX = Math.round((x - pack.padX) * 2) / 2;
+
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.rect(0, 0, WORLD.width, WORLD.groundY);
+  ctx.clip();
+
+  if (isUpper) {
+    const capY = mouthY - pack.capH;
+    let idx = 0;
+    for (let y = capY - pack.segH + 0.8; y + pack.segH > endY - 2; y -= pack.segH) {
+      ctx.drawImage(pack.seg.canvas, drawX, y, pack.seg.w, pack.seg.h);
+      if (idx % 2 === 0 && y > 18) {
+        ctx.drawImage(pack.leafR.canvas, x + width - 1, y + pack.segH - 12, pack.leafR.w, pack.leafR.h);
+      }
+      idx += 1;
+    }
+    ctx.drawImage(pack.capUp.canvas, drawX, capY, pack.capUp.w, pack.capUp.h);
+    if (nightAlpha > 0.01) {
+      ctx.strokeStyle = "rgba(224, 240, 255, " + (0.55 * nightAlpha).toFixed(2) + ")";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x + 2.5, Math.max(0, endY));
+      ctx.lineTo(x + 2.5, mouthY - 2);
+      ctx.stroke();
+    }
+    if (isWave) {
+      const arrowY = Math.max(8, capY + 7);
+      drawSmoothWaveArrow(ctx, x + width / 2, arrowY, dir, pal);
+    }
+  } else {
+    let idx = 0;
+    for (let y = mouthY + pack.capH - 0.8; y < endY; y += pack.segH) {
+      ctx.drawImage(pack.seg.canvas, drawX, y, pack.seg.w, pack.seg.h);
+      if (idx % 2 === 0 && y + 18 < WORLD.groundY) {
+        ctx.drawImage(pack.leafL.canvas, x - pack.leafL.w + 1, y + 4, pack.leafL.w, pack.leafL.h);
+      }
+      idx += 1;
+    }
+    ctx.drawImage(pack.capDown.canvas, drawX, mouthY, pack.capDown.w, pack.capDown.h);
+    if (nightAlpha > 0.01) {
+      ctx.strokeStyle = "rgba(224, 240, 255, " + (0.55 * nightAlpha).toFixed(2) + ")";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x + 2.5, mouthY + 2);
+      ctx.lineTo(x + 2.5, Math.min(WORLD.groundY, endY));
+      ctx.stroke();
+    }
+    if (isWave) {
+      const arrowY = Math.min(WORLD.groundY - 8, mouthY + 11);
+      drawSmoothWaveArrow(ctx, x + width / 2, arrowY, dir, pal);
+    }
   }
-  const capH = spec.capHeight, capY = isUpper ? mouthY - capH : mouthY;
-  roundedRectPath(ctx, x, capY, width, capH, 6);
-  ctx.fillStyle = pal.collar; ctx.fill();
-  ctx.save(); ctx.clip();
-  ctx.fillStyle = "rgba(255,255,255,0.28)"; ctx.fillRect(x + 6, capY + 2, 10, capH - 4);
-  ctx.fillStyle = "rgba(0,0,0,0.16)"; ctx.fillRect(x + width - 11, capY, 11, capH);
-  ctx.restore();
-  roundedRectPath(ctx, x, capY, width, capH, 6);
-  ctx.strokeStyle = pal.line; ctx.lineWidth = spec.lineWidth; ctx.stroke();
-  if (isWave) drawWaveArrows(ctx, x + width / 2, capY + capH / 2, dir, pal.arrow, pal.line);
   ctx.restore();
 }

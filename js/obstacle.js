@@ -1,5 +1,5 @@
-import { WORLD, DIFFICULTIES, OBSTACLE_PROGRESSION, clamp, randomBetween } from "./config.js?v=wave1";
-import { ACTIVE_ART_STYLE, drawBambooPipeTre2 } from "./artStyle.js?v=vn1";
+import { WORLD, DIFFICULTIES, OBSTACLE_PROGRESSION, clamp, randomBetween } from "./config.js?v=thanhhoa6";
+import { ACTIVE_ART_STYLE, drawBambooPipeTre2 } from "./artStyle.js?v=thanhhoa6";
 
 const TWO_PI = Math.PI * 2;
 
@@ -167,14 +167,14 @@ export class ObstacleField {
     return passedCount;
   }
 
-  draw(ctx) {
+  draw(ctx, nightAlpha = 0) {
     for (const pipe of this.pipes) {
       const gapTop = pipe.gapY - pipe.gap / 2;
       const gapBottom = pipe.gapY + pipe.gap / 2;
       const isWave = pipe.behavior === "verticalWave";
-      const dir = isWave ? Math.cos(pipe.phase) : 0;
-      drawBambooPipeTre2(ctx, pipe.x, gapTop, 0, WORLD.pipeWidth, { isWave, isUpper: true, dir }, ACTIVE_ART_STYLE);
-      drawBambooPipeTre2(ctx, pipe.x, gapBottom, WORLD.groundY, WORLD.pipeWidth, { isWave, isUpper: false, dir }, ACTIVE_ART_STYLE);
+      let dir = 0; if (isWave) { const vy = Math.cos(pipe.phase); if (pipe.lastArrowDir === undefined || Math.abs(vy) > 0.14) pipe.lastArrowDir = vy <= 0 ? -1 : 1; dir = pipe.lastArrowDir; }
+      drawBambooPipeTre2(ctx, pipe.x, gapTop, 0, WORLD.pipeWidth, { isWave, isUpper: true, dir, nightAlpha });
+      drawBambooPipeTre2(ctx, pipe.x, gapBottom, WORLD.groundY, WORLD.pipeWidth, { isWave, isUpper: false, dir, nightAlpha });
     }
   }
 
